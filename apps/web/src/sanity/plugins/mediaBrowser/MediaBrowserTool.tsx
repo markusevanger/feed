@@ -284,6 +284,18 @@ function StatsPanel({ stats, cdnUrl }: { stats: MediaStats; cdnUrl: string | nul
   );
 }
 
+async function getMediaAndStats(): Promise<{ media: MediaListResponse; stats: MediaStats | null }> {
+  const [mediaResponse, statsResponse] = await Promise.all([
+    fetch('/api/media'),
+    fetch('/api/media/stats'),
+  ]);
+  if (!mediaResponse.ok) throw new Error('Failed to fetch media');
+  return {
+    media: await mediaResponse.json(),
+    stats: statsResponse.ok ? await statsResponse.json() : null,
+  };
+}
+
 export function MediaBrowserTool() {
   const [data, setData] = useState<MediaListResponse | null>(null);
   const [stats, setStats] = useState<MediaStats | null>(null);
@@ -301,32 +313,22 @@ export function MediaBrowserTool() {
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkDeleteProgress, setBulkDeleteProgress] = useState({ current: 0, total: 0 });
 
-  const fetchMedia = useCallback(async () => {
+  const loadMedia = useCallback(
+    () =>
+      getMediaAndStats()
+        .then(({ media, stats }) => {
+          setData(media);
+          if (stats) setStats(stats);
+        }, (err) => setError(err instanceof Error ? err.message : 'Unknown error'))
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const fetchMedia = useCallback(() => {
     setLoading(true);
     setError(null);
-    try {
-      const [mediaResponse, statsResponse] = await Promise.all([
-        fetch('/api/media'),
-        fetch('/api/media/stats'),
-      ]);
-
-      if (!mediaResponse.ok) {
-        throw new Error('Failed to fetch media');
-      }
-
-      const mediaResult = await mediaResponse.json();
-      setData(mediaResult);
-
-      if (statsResponse.ok) {
-        const statsResult = await statsResponse.json();
-        setStats(statsResult);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    return loadMedia();
+  }, [loadMedia]);
 
   const handleDelete = useCallback(async (file: MediaFile) => {
     setDeleting(true);
@@ -420,8 +422,8 @@ export function MediaBrowserTool() {
   }, [data, handleBulkDelete]);
 
   useEffect(() => {
-    fetchMedia();
-  }, [fetchMedia]);
+    loadMedia();
+  }, [loadMedia]);
 
   const getFilteredMedia = () => {
     if (!data) return [];

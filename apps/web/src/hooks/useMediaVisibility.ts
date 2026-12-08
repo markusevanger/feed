@@ -1,15 +1,13 @@
 'use client';
 
-import { useEffect, useState, useRef, RefObject, startTransition } from 'react';
+import { useEffect, useState, RefObject, startTransition } from 'react';
 import { useMediaObserver } from '@/contexts/MediaObserverContext';
 
 export interface VisibilityState {
   /** Currently intersecting with viewport */
   isVisible: boolean;
-  /** Within preload zone - should be loaded */
+  /** Within preload zone - should be loaded. False means unload (far off-screen). */
   shouldLoad: boolean;
-  /** Far from viewport and was previously loaded - can be deloaded */
-  shouldDeload: boolean;
 }
 
 /**
@@ -25,7 +23,6 @@ export function useMediaVisibility(
   const { observe, unobserve } = useMediaObserver();
   const [isVisible, setIsVisible] = useState(false);
   const [isNearby, setIsNearby] = useState(false);
-  const hasBeenVisible = useRef(false);
 
   useEffect(() => {
     const element = ref.current;
@@ -38,16 +35,10 @@ export function useMediaVisibility(
         startTransition(() => {
           setIsVisible(entry.isIntersecting);
         });
-        if (entry.isIntersecting) {
-          hasBeenVisible.current = true;
-        }
       } else if (zone === 'nearby') {
         startTransition(() => {
           setIsNearby(entry.isIntersecting);
         });
-        if (entry.isIntersecting) {
-          hasBeenVisible.current = true;
-        }
       }
     };
 
@@ -58,12 +49,8 @@ export function useMediaVisibility(
     };
   }, [ref, observe, unobserve]);
 
-  // Deload thresholds - only deload if we've been visible before and are now far away
-  const shouldDeload = hasBeenVisible.current && !isNearby && !isVisible;
-
   return {
     isVisible,
     shouldLoad: isVisible || isNearby,
-    shouldDeload,
   };
 }

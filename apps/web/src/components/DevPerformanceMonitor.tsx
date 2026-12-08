@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef } from "react";
 
 interface PerformanceData {
   memory: number[];
@@ -163,21 +163,21 @@ export function DevPerformanceMonitor() {
     fetchRequests: 0,
   });
 
-  const lastFrameTime = useRef(performance.now());
+  const lastFrameTime = useRef(0);
   const frameCount = useRef(0);
   const lastNetworkCheck = useRef(0);
   const processedEntries = useRef(new Set<string>());
   const rafId = useRef<number>(0);
 
-  // FPS counter using requestAnimationFrame
-  const measureFps = useCallback(() => {
-    frameCount.current++;
-    rafId.current = requestAnimationFrame(measureFps);
-  }, []);
-
   useEffect(() => {
     if (process.env.NODE_ENV !== "development") return;
 
+    // FPS counter using requestAnimationFrame
+    const measureFps = () => {
+      frameCount.current++;
+      rafId.current = requestAnimationFrame(measureFps);
+    };
+    lastFrameTime.current = performance.now();
     rafId.current = requestAnimationFrame(measureFps);
 
     const interval = setInterval(() => {
@@ -189,7 +189,6 @@ export function DevPerformanceMonitor() {
 
       // Memory (if available)
       let memoryMB = 0;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const perfMemory = (performance as any).memory;
       if (perfMemory) {
         memoryMB = Math.round(perfMemory.usedJSHeapSize / 1024 / 1024);
@@ -259,7 +258,7 @@ export function DevPerformanceMonitor() {
       clearInterval(interval);
       cancelAnimationFrame(rafId.current);
     };
-  }, [measureFps]);
+  }, []);
 
   if (process.env.NODE_ENV !== "development") return null;
 

@@ -69,6 +69,12 @@ export interface SelectedMediaItem {
   thumbnailUrl?: string;
 }
 
+async function getMedia() {
+  const response = await fetch('/api/media');
+  if (!response.ok) throw new Error('Failed to fetch media');
+  return response.json();
+}
+
 export function MediaPicker({
   onSelect,
   onClose,
@@ -85,26 +91,23 @@ export function MediaPicker({
   const [adding, setAdding] = useState(false);
   const [addingProgress, setAddingProgress] = useState({ current: 0, total: 0 });
 
-  const fetchMedia = useCallback(async () => {
+  const loadMedia = useCallback(
+    () =>
+      getMedia()
+        .then(setData, (err) => setError(err instanceof Error ? err.message : 'Unknown error'))
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const fetchMedia = useCallback(() => {
     setLoading(true);
     setError(null);
-    try {
-      const response = await fetch('/api/media');
-      if (!response.ok) {
-        throw new Error('Failed to fetch media');
-      }
-      const result = await response.json();
-      setData(result);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    return loadMedia();
+  }, [loadMedia]);
 
   useEffect(() => {
-    fetchMedia();
-  }, [fetchMedia]);
+    loadMedia();
+  }, [loadMedia]);
 
   const getFilteredMedia = () => {
     if (!data) return [];

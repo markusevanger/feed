@@ -34,6 +34,7 @@ export function MediaLightbox(props: MediaLightboxProps) {
   const lightboxVideoRef = React.useRef<HTMLVideoElement>(null)
   const [transform, setTransform] = React.useState({ x: 0, y: 0, scale: 0.5 })
   const [videoStartTime, setVideoStartTime] = React.useState(0)
+  const feedVideoRef = props.type === "video" ? props.videoRef : undefined
 
   const calculateTransform = () => {
     if (!triggerRef.current) return { x: 0, y: 0, scale: 0.5 }
@@ -69,10 +70,9 @@ export function MediaLightbox(props: MediaLightboxProps) {
     setIsAnimating(true)
 
     // For videos, pause the feed video and capture its current time
-    if (props.type === "video" && props.videoRef?.current) {
-      const feedVideo = props.videoRef.current
-      setVideoStartTime(feedVideo.currentTime)
-      feedVideo.pause()
+    if (feedVideoRef?.current) {
+      setVideoStartTime(feedVideoRef.current.currentTime)
+      feedVideoRef.current.pause()
     }
 
     setOpen(true)
@@ -85,10 +85,9 @@ export function MediaLightbox(props: MediaLightboxProps) {
       setIsAnimating(true)
 
       // Resume the feed video from where lightbox left off
-      if (props.type === "video" && props.videoRef?.current && lightboxVideoRef.current) {
-        const feedVideo = props.videoRef.current
-        feedVideo.currentTime = lightboxVideoRef.current.currentTime
-        feedVideo.play()
+      if (feedVideoRef?.current && lightboxVideoRef.current) {
+        feedVideoRef.current.currentTime = lightboxVideoRef.current.currentTime
+        feedVideoRef.current.play()
       }
     }
     setOpen(newOpen)
@@ -107,6 +106,7 @@ export function MediaLightbox(props: MediaLightboxProps) {
         <button
           ref={triggerRef}
           className="w-full h-full cursor-pointer focus:outline-none"
+          aria-label={props.type === "image" ? `Open image: ${props.alt}` : "Open video"}
           onClick={handleOpen}
         >
           {props.children}

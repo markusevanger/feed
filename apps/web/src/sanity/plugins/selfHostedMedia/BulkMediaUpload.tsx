@@ -82,6 +82,9 @@ export default function BulkMediaUpload(props: ArrayOfObjectsInputProps) {
   // Track which upload IDs have been started to prevent duplicates
   const startedUploadsRef = useRef<Set<string>>(new Set());
 
+  // startUpload and processQueue call each other; the ref breaks the cycle
+  const processQueueRef = useRef<() => void>(() => {});
+
   const startUpload = useCallback((item: UploadItem) => {
     // Prevent starting the same upload twice
     if (startedUploadsRef.current.has(item.id)) {
@@ -160,7 +163,7 @@ export default function BulkMediaUpload(props: ArrayOfObjectsInputProps) {
         }
 
         // Process next in queue
-        setTimeout(() => processQueue(), 0);
+        setTimeout(() => processQueueRef.current(), 0);
       })
       .catch((err) => {
         setUploads((prev) =>
@@ -172,7 +175,7 @@ export default function BulkMediaUpload(props: ArrayOfObjectsInputProps) {
         );
 
         // Continue processing queue even on error
-        setTimeout(() => processQueue(), 0);
+        setTimeout(() => processQueueRef.current(), 0);
       });
   }, [onChange]);
 
@@ -192,6 +195,10 @@ export default function BulkMediaUpload(props: ArrayOfObjectsInputProps) {
       return currentUploads;
     });
   }, [startUpload]);
+
+  useEffect(() => {
+    processQueueRef.current = processQueue;
+  }, [processQueue]);
 
   const handleFiles = useCallback(
     (files: FileList | File[]) => {

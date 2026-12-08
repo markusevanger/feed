@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useEffect, useState, useCallback } from "react";
+import { useRef, useEffect } from "react";
 import { SelfHostedMedia } from "./FeedMedia";
 import { VideoControls, useVideoControls } from "./ui/VideoControls";
 import { useMediaVisibility, VisibilityState } from "@/hooks/useMediaVisibility";
@@ -32,19 +32,16 @@ export default function Video({ video, videoRef, showControls = true, visibility
 
   // Use provided visibility or track our own
   const ownVisibility = useMediaVisibility(containerRef);
-  const { isVisible, shouldDeload } = visibility || ownVisibility;
+  const { isVisible, shouldLoad } = visibility || ownVisibility;
 
-  // Track if video has been loaded (for deloading logic)
-  const [videoLoaded, setVideoLoaded] = useState(false);
-  const [isDeloaded, setIsDeloaded] = useState(false);
-
-  // Store video URL for reloading after deload
-  const videoUrl = video.url;
+  // Source is only attached while near the viewport, so off-screen videos
+  // never download and far-away ones release their memory.
+  const src = shouldLoad ? video.url ?? undefined : undefined;
 
   // Pause/play based on visibility
   useEffect(() => {
     const videoEl = activeRef.current;
-    if (!videoEl || isDeloaded) return;
+    if (!videoEl || !src) return;
 
     if (isVisible) {
       videoEl.play().catch(() => {
@@ -53,47 +50,15 @@ export default function Video({ video, videoRef, showControls = true, visibility
     } else {
       videoEl.pause();
     }
-  }, [isVisible, activeRef, isDeloaded]);
+  }, [isVisible, activeRef, src]);
 
-  // Track idle callback for cleanup
-  const idleCallbackRef = useRef<number | ReturnType<typeof setTimeout>>(0);
-
-  // Deload video when far off-screen to free memory
-  // Uses requestIdleCallback to avoid blocking scroll with expensive load() calls
+  // After the source is removed, load() makes the browser drop the buffered media.
+  // Deferred to idle time so it doesn't block scrolling.
   useEffect(() => {
-    const videoEl = activeRef.current;
-    if (!videoEl) return;
-
-    // Cancel any pending idle callback
-    if (idleCallbackRef.current) {
-      cancelIdleCallbackPolyfill(idleCallbackRef.current as number);
-      idleCallbackRef.current = 0;
-    }
-
-    if (shouldDeload && videoLoaded && !isDeloaded) {
-      // Defer the expensive deload operation to idle time
-      idleCallbackRef.current = requestIdleCallbackPolyfill(() => {
-        // Re-check conditions in case they changed
-        if (!activeRef.current) return;
-        // Pause and clear source to release memory
-        activeRef.current.pause();
-        activeRef.current.removeAttribute('src');
-        activeRef.current.load(); // Triggers resource release
-        setIsDeloaded(true);
-      }, { timeout: 500 }); // Allow up to 500ms before forcing
-    } else if (!shouldDeload && isDeloaded && videoUrl) {
-      // Reload immediately when coming back - user is waiting
-      videoEl.src = videoUrl;
-      videoEl.load();
-      setIsDeloaded(false);
-    }
-
-    return () => {
-      if (idleCallbackRef.current) {
-        cancelIdleCallbackPolyfill(idleCallbackRef.current as number);
-      }
-    };
-  }, [shouldDeload, videoLoaded, isDeloaded, activeRef, videoUrl]);
+    if (src) return;
+    const id = requestIdleCallbackPolyfill(() => activeRef.current?.load(), { timeout: 500 });
+    return () => cancelIdleCallbackPolyfill(id as number);
+  }, [src, activeRef]);
 
   if (!video.url || video.mediaType !== 'video') return null;
 
@@ -124,24 +89,17 @@ export default function Video({ video, videoRef, showControls = true, visibility
       {/* Layer 3 (top): Video - covers thumbnail when playing */}
       <video
         ref={activeRef}
-        autoPlay={isVisible && !isDeloaded}
         muted
         loop
         className="absolute inset-0 w-full h-full object-cover z-30"
         playsInline
-        onCanPlay={() => setVideoLoaded(true)}
+        preload="auto"
       >
-        {!isDeloaded && (
-          video.mimeType ? (
-            <source src={video.url} type={video.mimeType} />
-          ) : (
-            <source src={video.url} />
-          )
-        )}
+        {src && <source src={src} type={video.mimeType ?? undefined} />}
       </video>
 
       {/* Layer 4: Custom controls overlay */}
-      {showControls && !isDeloaded && (
+      {showControls && src && (
         <VideoControls
           videoRef={activeRef}
           isPlaying={controls.isPlaying}

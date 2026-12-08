@@ -220,7 +220,7 @@ export default async function Page() {
         posts={posts.map((p) => ({ _id: p._id, title: p.title, slug: p.slug?.current ?? null }))}
       />
 
-      <section className="relative z-0 container mx-auto px-4 sm:px-6 mt-20 mb-10 min-h-screen">
+      <main className="relative z-0 container mx-auto px-4 sm:px-6 mt-20 mb-10 min-h-screen">
 
         <PostFilterBadges posts={posts.map((p) => ({ _id: p._id, title: p.title, slug: p.slug?.current ?? null }))} position="fixed" globeLocations={globeLocations} />
 
@@ -264,7 +264,7 @@ export default async function Page() {
             )}
           </div>
         </FeedContainer>
-      </section>
+      </main>
       <footer className="flex flex-col items-center gap-4 py-10 pb-10">
         <PostFilterBadges posts={posts.map((p) => ({ _id: p._id, title: p.title, slug: p.slug?.current ?? null }))} position="footer" />
         <MobiusStripLogo className="h-16 w-auto" />

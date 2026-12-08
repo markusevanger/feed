@@ -7,7 +7,7 @@ interface IntroAnimationProps {
 }
 
 export default function IntroAnimation({ children }: IntroAnimationProps) {
-  const [phase, setPhase] = useState<"mounting" | "cursor" | "typing" | "pause" | "shrinking" | "done">("mounting");
+  const [phase, setPhase] = useState<"cursor" | "typing" | "pause" | "shrinking" | "done">("cursor");
   const [displayText, setDisplayText] = useState("");
   const [targetPosition, setTargetPosition] = useState<{ x: number; y: number } | null>(null);
   const [centerPosition, setCenterPosition] = useState<{ x: number; y: number } | null>(null);
@@ -36,17 +36,12 @@ export default function IntroAnimation({ children }: IntroAnimationProps) {
     typeNextChar();
   }, []);
 
-  // Start animation after mount to avoid hydration issues
-  useEffect(() => {
-    // Scroll to top on mount to ensure animation starts from correct position
-    window.scrollTo(0, 0);
-    document.title = "_";
-    setPhase("cursor");
-  }, []);
-
   // Cursor phase: wait 1 second showing only "_"
   useEffect(() => {
     if (phase === "cursor") {
+      // Scroll to top so the animation starts from the correct position
+      window.scrollTo(0, 0);
+      document.title = "_";
       const timer = setTimeout(() => {
         setPhase("typing");
         typeText();
@@ -107,7 +102,7 @@ export default function IntroAnimation({ children }: IntroAnimationProps) {
   const isDone = phase === "done";
   const isShrinking = phase === "shrinking";
   const showOverlay = phase !== "done";
-  const showTitle = phase !== "mounting" && phase !== "done";
+  const showTitle = phase !== "done";
 
   // Calculate transform for shrinking phase
   const getTransform = () => {
@@ -121,7 +116,7 @@ export default function IntroAnimation({ children }: IntroAnimationProps) {
 
   return (
     <>
-      {/* Background overlay - shown during mounting to prevent flash, fades out during shrink */}
+      {/* Background overlay - covers content until the title shrinks into place */}
       {showOverlay && (
         <div
           className={`fixed inset-0 z-40 bg-background transition-opacity duration-1000 ${

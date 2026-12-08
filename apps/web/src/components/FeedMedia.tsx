@@ -76,7 +76,7 @@ export default function FeedMedia({ media, colSpan }: FeedMediaProps) {
 
 function FeedImage({ media, colSpan }: FeedMediaProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { shouldLoad, shouldDeload } = useMediaVisibility(containerRef);
+  const { shouldLoad: showImage } = useMediaVisibility(containerRef);
   const [imageLoaded, setImageLoaded] = useState(false);
 
   const dateTimeOriginal = media.exif?.dateTime;
@@ -90,9 +90,6 @@ function FeedImage({ media, colSpan }: FeedMediaProps) {
   const spanClass = colSpan
     ? getSpanClass(colSpan)
     : horizontal ? "lg:col-span-2" : "lg:col-span-1";
-
-  // Show image if should load OR if loaded and not yet should deload
-  const showImage = shouldLoad || (imageLoaded && !shouldDeload);
 
   return (
     <MediaWrapper
