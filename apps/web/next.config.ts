@@ -4,11 +4,10 @@ const isDev = process.env.NODE_ENV === 'development';
 
 const nextConfig: NextConfig = {
   agentRules: false,
-  allowedDevOrigins: ['work.sunfish-ide.ts.net'],
-  env: {
-    SANITY_STUDIO_MEDIA_SERVER_URL: process.env.SANITY_STUDIO_MEDIA_SERVER_URL,
-    SANITY_STUDIO_MEDIA_API_KEY: process.env.SANITY_STUDIO_MEDIA_API_KEY,
+  experimental: {
+    agentUpgrade: false,
   },
+  allowedDevOrigins: ['work.sunfish-ide.ts.net'],
   images: {
     dangerouslyAllowLocalIP: isDev,
     remotePatterns: [

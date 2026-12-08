@@ -21,6 +21,7 @@ import { SearchIcon } from '@sanity/icons/Search';
 import { insert, set, type ArrayOfObjectsInputProps } from 'sanity';
 import { uploadFile } from './api';
 import { nanoid } from 'nanoid';
+import { toSelfHostedMedia } from '@feed/shared';
 import type { UploadResponse } from './types';
 import { MediaPicker, type SelectedMediaItem } from './MediaPicker';
 import { MediaGridPreview, type MediaGridItem } from './MediaGridPreview';
@@ -134,30 +135,7 @@ export default function BulkMediaUpload(props: ArrayOfObjectsInputProps) {
           // Track this URL IMMEDIATELY to prevent duplicate additions from concurrent uploads
           addedUrlsRef.current.add(result.url);
 
-          const isImage = result.type === 'image';
-          const mediaItem = isImage
-            ? {
-                _type: 'selfHostedMedia' as const,
-                _key: nanoid(),
-                mediaType: 'image' as const,
-                url: result.url,
-                width: result.width!,
-                height: result.height!,
-                aspectRatio: result.aspectRatio!,
-                lqip: result.lqip,
-                exif: result.exif,
-                location: result.location,
-              }
-            : {
-                _type: 'selfHostedMedia' as const,
-                _key: nanoid(),
-                mediaType: 'video' as const,
-                url: result.url,
-                mimeType: result.mimeType,
-                orientation: result.orientation || ('horizontal' as const),
-                thumbnailUrl: result.thumbnailUrl,
-                lqip: result.lqip,
-              };
+          const mediaItem = toSelfHostedMedia(result, nanoid());
 
           onChange(insert([mediaItem], 'after', [-1]));
         }
@@ -280,30 +258,7 @@ export default function BulkMediaUpload(props: ArrayOfObjectsInputProps) {
         // Track this URL
         addedUrlsRef.current.add(item.url);
 
-        const mediaItem =
-          item.type === 'image'
-            ? {
-                _type: 'selfHostedMedia' as const,
-                _key: nanoid(),
-                mediaType: 'image' as const,
-                url: item.url,
-                width: item.width!,
-                height: item.height!,
-                aspectRatio: item.aspectRatio!,
-                lqip: item.lqip,
-                exif: item.exif,
-                location: item.location,
-              }
-            : {
-                _type: 'selfHostedMedia' as const,
-                _key: nanoid(),
-                mediaType: 'video' as const,
-                url: item.url,
-                mimeType: item.mimeType,
-                orientation: item.orientation || ('horizontal' as const),
-                thumbnailUrl: item.thumbnailUrl,
-                lqip: item.lqip,
-              };
+        const mediaItem = toSelfHostedMedia(item, nanoid());
 
         onChange(insert([mediaItem], 'after', [-1]));
       }

@@ -1,9 +1,16 @@
 import type { UploadResponse } from './types';
 
-// Get media server config from Sanity Studio env vars
-// These are exposed to the client via SANITY_STUDIO_ prefix
-const MEDIA_SERVER_URL = process.env.SANITY_STUDIO_MEDIA_SERVER_URL;
-const MEDIA_API_KEY = process.env.SANITY_STUDIO_MEDIA_API_KEY;
+// Media server config is fetched from an authenticated route so the key never
+// ships in the Studio bundle. Cached for the session; reset on failure.
+let uploadConfig: Promise<{ url: string | null; key: string | null }> | null = null;
+function getUploadConfig() {
+  uploadConfig ??= fetch('/api/media/upload-config').then((r) => {
+    if (!r.ok) throw new Error('Not authorized to upload');
+    return r.json();
+  });
+  uploadConfig.catch(() => (uploadConfig = null));
+  return uploadConfig;
+}
 
 export type UploadProgressCallback = (progress: number) => void;
 
@@ -12,6 +19,8 @@ export async function uploadFile(
   file: File,
   onProgress?: UploadProgressCallback
 ): Promise<UploadResponse> {
+  const { url: MEDIA_SERVER_URL, key: MEDIA_API_KEY } = await getUploadConfig();
+
   const formData = new FormData();
   formData.append('file', file);
 
