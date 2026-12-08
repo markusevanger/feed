@@ -4,7 +4,7 @@ type MediaItem = { _key: string } & SelfHostedMedia;
 
 export interface GridItem {
   media: MediaItem;
-  colSpan: 1 | 2;
+  colSpan: 1 | 2 | 3;
 }
 
 export interface GridRow {
@@ -25,50 +25,43 @@ function getNaturalSpan(media: SelfHostedMedia): 1 | 2 {
   return media.orientation === "horizontal" ? 2 : 1;
 }
 
+/** How far ahead to look for an item that fills a gap (keeps the order roughly chronological) */
+const LOOKAHEAD = 4;
+
 /**
  * Pack media items into rows that fill exactly 3 columns each.
- * Respects the order from Sanity - items are placed sequentially.
  *
- * Strategy:
- * - Process items in order, filling rows as we go
- * - Each item gets its natural span (horizontal=2, vertical=1)
- * - When a row reaches 3 columns, start a new row
- * - If an item would overflow, start a new row
+ * Items keep their Sanity order, except: when the next item doesn't fit the space left in a row,
+ * the nearest item within LOOKAHEAD that does fit is pulled forward. If none fits, the row's last
+ * item is widened to close the gap (e.g. a lone horizontal becomes full width).
  */
 export function packIntoRows(items: MediaItem[], targetColumns = 3): GridRow[] {
-  if (items.length === 0) return [];
-
+  const queue = items.map((media) => ({ media, colSpan: getNaturalSpan(media) as GridItem["colSpan"] }));
   const rows: GridRow[] = [];
-  let currentRow: GridItem[] = [];
-  let currentSpan = 0;
+  let row: GridItem[] = [];
+  let span = 0;
 
-  for (const media of items) {
-    const span = getNaturalSpan(media);
+  const closeRow = () => {
+    const last = row[row.length - 1];
+    last.colSpan = (last.colSpan + targetColumns - span) as GridItem["colSpan"];
+    rows.push({ items: row, totalSpan: targetColumns });
+    row = [];
+    span = 0;
+  };
 
-    // If adding this item would overflow the row, start a new row
-    if (currentSpan + span > targetColumns) {
-      if (currentRow.length > 0) {
-        rows.push({ items: currentRow, totalSpan: currentSpan });
-      }
-      currentRow = [];
-      currentSpan = 0;
+  while (queue.length > 0) {
+    const free = targetColumns - span;
+    const idx = queue.slice(0, LOOKAHEAD + 1).findIndex((q) => q.colSpan <= free);
+    if (idx === -1) {
+      closeRow();
+      continue;
     }
-
-    currentRow.push({ media, colSpan: span });
-    currentSpan += span;
-
-    // If row is exactly full, start a new row
-    if (currentSpan === targetColumns) {
-      rows.push({ items: currentRow, totalSpan: currentSpan });
-      currentRow = [];
-      currentSpan = 0;
-    }
+    const [item] = queue.splice(idx, 1);
+    row.push(item);
+    span += item.colSpan;
+    if (span === targetColumns) closeRow();
   }
-
-  // Don't forget the last partial row
-  if (currentRow.length > 0) {
-    rows.push({ items: currentRow, totalSpan: currentSpan });
-  }
+  if (row.length > 0) closeRow();
 
   return rows;
 }
