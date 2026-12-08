@@ -1,14 +1,16 @@
 import type { SelfHostedMedia } from "../../sanity.types";
 
 type MediaItem = { _key: string } & SelfHostedMedia;
+/** The fields the packer needs: shared by the feed and the Studio grid preview */
+type Spannable = { mediaType?: string; aspectRatio?: number; orientation?: string };
 
-export interface GridItem {
-  media: MediaItem;
+export interface GridItem<T = MediaItem> {
+  media: T;
   colSpan: 1 | 2 | 3;
 }
 
-export interface GridRow {
-  items: GridItem[];
+export interface GridRow<T = MediaItem> {
+  items: GridItem<T>[];
   totalSpan: number;
 }
 
@@ -16,7 +18,7 @@ export interface GridRow {
  * Calculate the natural column span for a media item
  * Horizontal images/videos span 2, vertical span 1
  */
-function getNaturalSpan(media: SelfHostedMedia): 1 | 2 {
+function getNaturalSpan(media: Spannable): 1 | 2 {
   if (media.mediaType === "image") {
     const aspectRatio = media.aspectRatio || 1;
     return aspectRatio > 1 ? 2 : 1;
@@ -35,15 +37,15 @@ const LOOKAHEAD = 4;
  * the nearest item within LOOKAHEAD that does fit is pulled forward. If none fits, the row's last
  * item is widened to close the gap (e.g. a lone horizontal becomes full width).
  */
-export function packIntoRows(items: MediaItem[], targetColumns = 3): GridRow[] {
-  const queue = items.map((media) => ({ media, colSpan: getNaturalSpan(media) as GridItem["colSpan"] }));
-  const rows: GridRow[] = [];
-  let row: GridItem[] = [];
+export function packIntoRows<T extends Spannable = MediaItem>(items: T[], targetColumns = 3): GridRow<T>[] {
+  const queue = items.map((media): GridItem<T> => ({ media, colSpan: getNaturalSpan(media) }));
+  const rows: GridRow<T>[] = [];
+  let row: GridItem<T>[] = [];
   let span = 0;
 
   const closeRow = () => {
     const last = row[row.length - 1];
-    last.colSpan = (last.colSpan + targetColumns - span) as GridItem["colSpan"];
+    last.colSpan = (last.colSpan + targetColumns - span) as GridItem<T>["colSpan"];
     rows.push({ items: row, totalSpan: targetColumns });
     row = [];
     span = 0;

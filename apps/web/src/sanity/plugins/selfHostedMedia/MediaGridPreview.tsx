@@ -18,6 +18,7 @@ import { EditIcon } from '@sanity/icons/Edit';
 import { EllipsisVerticalIcon } from '@sanity/icons/EllipsisVertical';
 import { ImageIcon } from '@sanity/icons/Image';
 import { PlayIcon } from '@sanity/icons/Play';
+import { packIntoRows } from '../../../lib/grid-layout';
 import { TrashIcon } from '@sanity/icons/Trash';
 import { ResetIcon } from '@sanity/icons/Reset';
 import type { SelfHostedMedia } from '@feed/shared';
@@ -64,55 +65,6 @@ interface MediaGridPreviewProps {
   readOnly?: boolean;
 }
 
-/**
- * Get the natural column span for a media item (matches frontend logic)
- */
-function getNaturalSpan(item: MediaGridItem): 1 | 2 {
-  if (item.mediaType === 'image') {
-    const aspectRatio = item.aspectRatio || 1;
-    return aspectRatio > 1 ? 2 : 1;
-  }
-  // Video
-  return item.orientation === 'horizontal' ? 2 : 1;
-}
-
-/**
- * Calculate row assignments for preview display
- * This mirrors the frontend packing algorithm
- */
-function calculateRowLayout(items: MediaGridItem[]): Array<{ item: MediaGridItem; span: 1 | 2 | 3; rowIndex: number }> {
-  if (items.length === 0) return [];
-
-  const result: Array<{ item: MediaGridItem; span: 1 | 2 | 3; rowIndex: number }> = [];
-  let currentRowSpan = 0;
-  let rowIndex = 0;
-  const itemsWithSpans = items.map(item => ({ item, naturalSpan: getNaturalSpan(item) }));
-
-  // Simple greedy packing - place items in order, wrapping when row is full
-  for (let i = 0; i < itemsWithSpans.length; i++) {
-    const { item, naturalSpan } = itemsWithSpans[i];
-
-    // Check if item fits in current row
-    if (currentRowSpan + naturalSpan <= 3) {
-      result.push({ item, span: naturalSpan, rowIndex });
-      currentRowSpan += naturalSpan;
-    } else {
-      // Start new row
-      rowIndex++;
-      result.push({ item, span: naturalSpan, rowIndex });
-      currentRowSpan = naturalSpan;
-    }
-
-    // Check if row is exactly full
-    if (currentRowSpan === 3) {
-      rowIndex++;
-      currentRowSpan = 0;
-    }
-  }
-
-  return result;
-}
-
 export function MediaGridPreview({
   items,
   onReorder,
@@ -126,18 +78,14 @@ export function MediaGridPreview({
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [dedupeMessage, setDedupeMessage] = useState<string | null>(null);
 
-  const layoutItems = useMemo(() => calculateRowLayout(items), [items]);
-
-  // Group by rows for visualization
-  const rows = useMemo(() => {
-    const rowMap = new Map<number, typeof layoutItems>();
-    for (const item of layoutItems) {
-      const existing = rowMap.get(item.rowIndex) || [];
-      existing.push(item);
-      rowMap.set(item.rowIndex, existing);
-    }
-    return Array.from(rowMap.entries()).sort((a, b) => a[0] - b[0]);
-  }, [layoutItems]);
+  // Same packer as the feed, so the preview matches what the site renders
+  const rows = useMemo(
+    () =>
+      packIntoRows(items).map(
+        (row, rowIndex) => [rowIndex, row.items.map((g) => ({ item: g.media, span: g.colSpan }))] as const
+      ),
+    [items]
+  );
 
   const handleDragStart = useCallback((e: React.DragEvent, index: number) => {
     e.dataTransfer.effectAllowed = 'move';
