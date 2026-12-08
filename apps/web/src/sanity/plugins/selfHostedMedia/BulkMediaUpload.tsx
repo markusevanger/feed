@@ -10,16 +10,14 @@ import {
   Stack,
   Text,
 } from '@sanity/ui';
-import {
-  AddIcon,
-  CheckmarkCircleIcon,
-  CloseIcon,
-  ErrorOutlineIcon,
-  ImageIcon,
-  PlayIcon,
-  UploadIcon,
-  SearchIcon,
-} from '@sanity/icons';
+import { AddIcon } from '@sanity/icons/Add';
+import { CheckmarkCircleIcon } from '@sanity/icons/CheckmarkCircle';
+import { CloseIcon } from '@sanity/icons/Close';
+import { ErrorOutlineIcon } from '@sanity/icons/ErrorOutline';
+import { ImageIcon } from '@sanity/icons/Image';
+import { PlayIcon } from '@sanity/icons/Play';
+import { UploadIcon } from '@sanity/icons/Upload';
+import { SearchIcon } from '@sanity/icons/Search';
 import { insert, set, type ArrayOfObjectsInputProps } from 'sanity';
 import { uploadFile } from './api';
 import { nanoid } from 'nanoid';
@@ -475,7 +473,7 @@ export default function BulkMediaUpload(props: ArrayOfObjectsInputProps) {
   const errorUploads = uploads.filter((u) => u.status === 'error');
 
   return (
-    <Stack space={4}>
+    <Stack gap={4}>
       {/* Media Picker Modal */}
       {showMediaPicker && (
         <MediaPicker
@@ -508,7 +506,7 @@ export default function BulkMediaUpload(props: ArrayOfObjectsInputProps) {
       {/* Add Media Section - positioned after the array items */}
       {!readOnly && (
         <Card padding={4} border radius={2} tone={dragOver ? 'primary' : 'default'}>
-          <Stack space={4}>
+          <Stack gap={4}>
             {/* Two-column add options */}
             <Flex gap={3}>
               <Button
@@ -575,7 +573,7 @@ export default function BulkMediaUpload(props: ArrayOfObjectsInputProps) {
             {/* Upload Progress Panel */}
             {uploads.length > 0 && (
               <Card padding={3} border radius={2} tone="transparent">
-                <Stack space={3}>
+                <Stack gap={3}>
                   <Flex justify="space-between" align="center">
                     <Flex gap={3} align="center">
                       <Text size={1} weight="semibold">
@@ -625,7 +623,7 @@ export default function BulkMediaUpload(props: ArrayOfObjectsInputProps) {
                   </Flex>
 
                   {isExpanded && (
-                    <Stack space={2}>
+                    <Stack gap={2}>
                       {uploads.map((item) => (
                         <UploadProgressItem
                           key={item.id}
@@ -673,7 +671,7 @@ function UploadProgressItem({
 
         {/* File info and progress */}
         <Box flex={1} style={{ minWidth: 0 }}>
-          <Stack space={2}>
+          <Stack gap={2}>
             <Text size={1} textOverflow="ellipsis">
               {item.file.name}
             </Text>
@@ -772,7 +770,7 @@ function OverallProgressBar({ uploads }: { uploads: UploadItem[] }) {
   const overallProgress = totalFiles > 0 ? Math.round(totalProgress / totalFiles) : 0;
 
   return (
-    <Stack space={2}>
+    <Stack gap={2}>
       <Flex justify="space-between">
         <Text size={1} muted>
           {completedFiles + duplicateFiles} of {totalFiles} files

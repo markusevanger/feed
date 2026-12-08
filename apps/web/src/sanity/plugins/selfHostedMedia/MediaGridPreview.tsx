@@ -7,23 +7,19 @@ import {
   Card,
   Flex,
   Grid,
-  Menu,
-  MenuButton,
-  MenuItem,
   Stack,
   Text,
-  Tooltip,
 } from '@sanity/ui';
-import {
-  CopyIcon,
-  DragHandleIcon,
-  EditIcon,
-  EllipsisVerticalIcon,
-  ImageIcon,
-  PlayIcon,
-  TrashIcon,
-  ResetIcon,
-} from '@sanity/icons';
+import { Menu, MenuButton, MenuItem } from '@sanity/ui/menu';
+import { Tooltip } from '@sanity/ui/tooltip';
+import { CopyIcon } from '@sanity/icons/Copy';
+import { DragHandleIcon } from '@sanity/icons/DragHandle';
+import { EditIcon } from '@sanity/icons/Edit';
+import { EllipsisVerticalIcon } from '@sanity/icons/EllipsisVertical';
+import { ImageIcon } from '@sanity/icons/Image';
+import { PlayIcon } from '@sanity/icons/Play';
+import { TrashIcon } from '@sanity/icons/Trash';
+import { ResetIcon } from '@sanity/icons/Reset';
 import type { SelfHostedMedia } from '@feed/shared';
 import { thumbUrl } from './schema';
 
@@ -193,7 +189,7 @@ export function MediaGridPreview({
 
   return (
     <Card padding={3} border radius={2}>
-      <Stack space={3}>
+      <Stack gap={3}>
         {/* Header with actions */}
         <Flex justify="space-between" align="center">
           <Flex gap={2} align="center">
@@ -257,7 +253,7 @@ export function MediaGridPreview({
         </Flex>
 
         {/* Row indicators and grid */}
-        <Stack space={2}>
+        <Stack gap={2}>
           {rows.map(([rowIndex, rowItems]) => {
             const totalSpan = rowItems.reduce((sum, i) => sum + i.span, 0);
             const isComplete = totalSpan === 3;
@@ -281,7 +277,7 @@ export function MediaGridPreview({
                 </Flex>
 
                 {/* Grid row */}
-                <Grid columns={3} gap={2}>
+                <Grid gridTemplateColumns={3} gap={2}>
                   {rowItems.map((layoutItem) => {
                     const itemIndex = items.findIndex(i => i._key === layoutItem.item._key);
                     const isDragging = draggedIndex === itemIndex;

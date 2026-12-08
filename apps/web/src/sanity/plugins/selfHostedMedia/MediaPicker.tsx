@@ -17,13 +17,11 @@ import {
   Text,
   Badge,
 } from '@sanity/ui';
-import {
-  CloseIcon,
-  ImageIcon,
-  PlayIcon,
-  CheckmarkCircleIcon,
-  AddIcon,
-} from '@sanity/icons';
+import { CloseIcon } from '@sanity/icons/Close';
+import { ImageIcon } from '@sanity/icons/Image';
+import { PlayIcon } from '@sanity/icons/Play';
+import { CheckmarkCircleIcon } from '@sanity/icons/CheckmarkCircle';
+import { AddIcon } from '@sanity/icons/Add';
 import { thumbUrl } from './schema';
 
 interface MediaFile {
@@ -235,7 +233,7 @@ export function MediaPicker({
         {/* Header */}
         <Card borderBottom padding={4}>
           <Flex align="center" justify="space-between">
-            <Stack space={2}>
+            <Stack gap={2}>
               <Heading size={1}>Select Media</Heading>
               <Text muted size={1}>
                 {selectedFiles.length > 0
@@ -257,7 +255,7 @@ export function MediaPicker({
         {/* Tabs */}
         {filterType === 'all' && (
           <Card borderBottom>
-            <TabList space={1} padding={2}>
+            <TabList gap={1} padding={2}>
               <Tab
                 aria-controls="all-panel"
                 id="all-tab"
@@ -302,7 +300,7 @@ export function MediaPicker({
               <Text muted>No media files found</Text>
             </Flex>
           ) : (
-            <Grid columns={[2, 3, 4, 5]} gap={3}>
+            <Grid gridTemplateColumns={[2, 3, 4, 5]} gap={3}>
               {filteredMedia.map((file) => {
                 const isSelected = selectedFiles.some((f) => f.id === file.id);
                 const isExisting = isAlreadyInDocument(file.url);

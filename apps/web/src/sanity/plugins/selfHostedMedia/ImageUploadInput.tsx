@@ -2,7 +2,9 @@
 
 import React, { useCallback, useState, useId } from 'react';
 import { Box, Button, Card, Flex, Spinner, Stack, Text } from '@sanity/ui';
-import { ImageIcon, TrashIcon, UploadIcon } from '@sanity/icons';
+import { ImageIcon } from '@sanity/icons/Image';
+import { TrashIcon } from '@sanity/icons/Trash';
+import { UploadIcon } from '@sanity/icons/Upload';
 import { set, unset } from 'sanity';
 import type { ObjectInputProps } from 'sanity';
 import { uploadFile, deleteFile } from './api';
@@ -109,7 +111,7 @@ export default function ImageUploadInput(props: ObjectInputProps) {
 
   if (value?.url) {
     return (
-      <Stack space={3}>
+      <Stack gap={3}>
         <Card border radius={2} overflow="hidden">
           <Box
             style={{
@@ -177,7 +179,7 @@ export default function ImageUploadInput(props: ObjectInputProps) {
   }
 
   return (
-    <Stack space={3}>
+    <Stack gap={3}>
       <Card
         padding={5}
         border

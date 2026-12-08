@@ -15,13 +15,11 @@ import {
   Text,
   TextInput,
 } from '@sanity/ui';
-import {
-  CloseIcon,
-  ImageIcon,
-  PlayIcon,
-  UploadIcon,
-  SyncIcon,
-} from '@sanity/icons';
+import { CloseIcon } from '@sanity/icons/Close';
+import { ImageIcon } from '@sanity/icons/Image';
+import { PlayIcon } from '@sanity/icons/Play';
+import { UploadIcon } from '@sanity/icons/Upload';
+import { SyncIcon } from '@sanity/icons/Sync';
 import { uploadFile } from './api';
 import type { UploadResponse } from './types';
 import type { MediaGridItem } from './MediaGridPreview';
@@ -174,10 +172,10 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
       width={1}
     >
       <Box padding={4}>
-        <Stack space={5}>
+        <Stack gap={5}>
           {/* Media Preview */}
           <Card padding={3} border radius={2} tone="transparent">
-            <Stack space={3}>
+            <Stack gap={3}>
               <Flex justify="space-between" align="center">
                 <Text size={1} weight="semibold">
                   Preview
@@ -252,7 +250,7 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
               </Flex>
 
               {/* Upload/Replace Section */}
-              <Stack space={2}>
+              <Stack gap={2}>
                 <label htmlFor={inputId}>
                   <Button
                     icon={UploadIcon}
@@ -260,7 +258,6 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
                     mode="ghost"
                     as="span"
                     style={{ width: '100%', cursor: 'pointer' }}
-                    disabled={isUploading}
                   />
                 </label>
                 <input
@@ -268,6 +265,7 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
                   type="file"
                   accept={isImage ? 'image/*' : 'video/*'}
                   onChange={handleFileSelect}
+                  disabled={isUploading}
                   style={{ display: 'none' }}
                 />
 
@@ -297,7 +295,7 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
 
           {/* Metadata Section */}
           <Card padding={3} border radius={2} tone="transparent">
-            <Stack space={4}>
+            <Stack gap={4}>
               <Text size={1} weight="semibold">
                 Details
               </Text>
@@ -305,7 +303,7 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
               {isImage ? (
                 <>
                   {/* Alt Text */}
-                  <Stack space={2}>
+                  <Stack gap={2}>
                     <Label size={1}>Alt Text</Label>
                     <TextInput
                       value={alt}
@@ -315,8 +313,8 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
                   </Stack>
 
                   {/* Current Dimensions (read-only info) */}
-                  <Grid columns={2} gap={3}>
-                    <Stack space={2}>
+                  <Grid gridTemplateColumns={2} gap={3}>
+                    <Stack gap={2}>
                       <Label size={1}>Width</Label>
                       <Text size={1} muted>
                         {rotation === 90 || rotation === 270
@@ -326,7 +324,7 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
                         {rotation !== 0 && ' (rotated)'}
                       </Text>
                     </Stack>
-                    <Stack space={2}>
+                    <Stack gap={2}>
                       <Label size={1}>Height</Label>
                       <Text size={1} muted>
                         {rotation === 90 || rotation === 270
@@ -340,7 +338,7 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
 
                   {/* EXIF Info (read-only) */}
                   {item.exif?.dateTime && (
-                    <Stack space={2}>
+                    <Stack gap={2}>
                       <Label size={1}>Date Taken</Label>
                       <Text size={1} muted>
                         {item.exif.dateTime}
@@ -349,7 +347,7 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
                   )}
 
                   {(item.exif?.lensMake || item.exif?.lensModel) && (
-                    <Stack space={2}>
+                    <Stack gap={2}>
                       <Label size={1}>Lens</Label>
                       <Text size={1} muted>
                         {[item.exif.lensMake, item.exif.lensModel].filter(Boolean).join(' ')}
@@ -358,7 +356,7 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
                   )}
 
                   {item.location?.lat && item.location?.lon && (
-                    <Stack space={2}>
+                    <Stack gap={2}>
                       <Label size={1}>Location</Label>
                       <Text size={1} muted>
                         {item.location.lat.toFixed(6)}, {item.location.lon.toFixed(6)}
@@ -369,7 +367,7 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
               ) : (
                 <>
                   {/* Video Orientation */}
-                  <Stack space={2}>
+                  <Stack gap={2}>
                     <Label size={1}>Orientation</Label>
                     <Select
                       value={orientation}
@@ -387,7 +385,7 @@ export function MediaEditDialog({ item, onSave, onClose }: MediaEditDialogProps)
 
                   {/* MIME Type (read-only) */}
                   {item.mimeType && (
-                    <Stack space={2}>
+                    <Stack gap={2}>
                       <Label size={1}>Format</Label>
                       <Text size={1} muted>
                         {item.mimeType}

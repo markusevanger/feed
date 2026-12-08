@@ -1,5 +1,5 @@
 import React from 'react'
-import { DocumentTextIcon } from '@sanity/icons'
+import { DocumentTextIcon } from '@sanity/icons/DocumentText';
 import { defineArrayMember, defineField, defineType } from 'sanity'
 import BulkMediaUpload from '../plugins/selfHostedMedia/BulkMediaUpload'
 import { thumbUrl } from '../plugins/selfHostedMedia/schema'

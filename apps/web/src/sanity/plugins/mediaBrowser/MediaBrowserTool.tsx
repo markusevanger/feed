@@ -16,7 +16,12 @@ import {
   Badge,
   Button,
 } from '@sanity/ui';
-import { ResetIcon, ImageIcon, PlayIcon, DatabaseIcon, TrashIcon, ControlsIcon } from '@sanity/icons';
+import { ResetIcon } from '@sanity/icons/Reset';
+import { ImageIcon } from '@sanity/icons/Image';
+import { PlayIcon } from '@sanity/icons/Play';
+import { DatabaseIcon } from '@sanity/icons/Database';
+import { TrashIcon } from '@sanity/icons/Trash';
+import { ControlsIcon } from '@sanity/icons/Controls';
 import { thumbUrl } from '../selfHostedMedia/schema';
 
 interface MediaFile {
@@ -103,7 +108,7 @@ function StorageBar({
 }) {
   const percent = total > 0 ? (used / total) * 100 : 0;
   return (
-    <Stack space={2}>
+    <Stack gap={2}>
       <Flex justify="space-between">
         <Text size={1} muted>
           {label}
@@ -148,9 +153,9 @@ function StatsPanel({ stats, cdnUrl }: { stats: MediaStats; cdnUrl: string | nul
 
   return (
     <Card padding={4} radius={2} shadow={1}>
-      <Stack space={4}>
+      <Stack gap={4}>
         <Box>
-          <Stack space={2}>
+          <Stack gap={2}>
             <Text size={0} muted>
               CDN
             </Text>
@@ -184,9 +189,9 @@ function StatsPanel({ stats, cdnUrl }: { stats: MediaStats; cdnUrl: string | nul
           tone={diskTone}
         />
 
-        <Grid columns={2} gap={3}>
+        <Grid gridTemplateColumns={2} gap={3}>
           <Card padding={3} radius={2} tone="transparent">
-            <Stack space={2}>
+            <Stack gap={2}>
               <Text size={0} muted>
                 Total
               </Text>
@@ -196,7 +201,7 @@ function StatsPanel({ stats, cdnUrl }: { stats: MediaStats; cdnUrl: string | nul
             </Stack>
           </Card>
           <Card padding={3} radius={2} tone="transparent">
-            <Stack space={2}>
+            <Stack gap={2}>
               <Text size={0} muted>
                 Free
               </Text>
@@ -213,7 +218,7 @@ function StatsPanel({ stats, cdnUrl }: { stats: MediaStats; cdnUrl: string | nul
             paddingTop: 16,
           }}
         >
-          <Stack space={3}>
+          <Stack gap={3}>
             <Text size={1} weight="semibold">
               Media Storage
             </Text>
@@ -262,7 +267,7 @@ function StatsPanel({ stats, cdnUrl }: { stats: MediaStats; cdnUrl: string | nul
             paddingTop: 16,
           }}
         >
-          <Stack space={2}>
+          <Stack gap={2}>
             <Text size={0} muted>
               Server Config
             </Text>
@@ -454,7 +459,7 @@ export function MediaBrowserTool() {
     return (
       <Flex align="center" justify="center" height="fill" padding={4}>
         <Card padding={4} radius={2} tone="critical">
-          <Stack space={3}>
+          <Stack gap={3}>
             <Text>Error loading media: {error}</Text>
             <Button
               icon={ResetIcon}
@@ -474,7 +479,7 @@ export function MediaBrowserTool() {
     <Flex direction="column" height="fill">
       <Card borderBottom padding={4}>
         <Flex align="center" justify="space-between">
-          <Stack space={2}>
+          <Stack gap={2}>
             <Heading size={1}>Media Browser</Heading>
             <Text muted size={1}>
               {data?.total ?? 0} files ({data?.images.length ?? 0} images, {data?.videos.length ?? 0} videos)
@@ -552,7 +557,7 @@ export function MediaBrowserTool() {
       </Card>
 
       <Card borderBottom>
-        <TabList space={1} padding={2}>
+        <TabList gap={1} padding={2}>
           <Tab
             aria-controls="all-panel"
             id="all-tab"
@@ -624,7 +629,7 @@ export function MediaBrowserTool() {
 
         {selectedMedia && (
           <Card borderLeft style={{ width: 360 }} overflow="auto">
-            <Stack padding={4} space={4}>
+            <Stack padding={4} gap={4}>
               <Heading size={0}>Details</Heading>
 
               <Box style={{ aspectRatio: '1', overflow: 'hidden', borderRadius: 4 }}>
@@ -653,7 +658,7 @@ export function MediaBrowserTool() {
                 )}
               </Box>
 
-              <Stack space={3}>
+              <Stack gap={3}>
                 <Flex align="center" gap={2}>
                   <Badge tone={selectedMedia.type === 'image' ? 'positive' : 'primary'}>
                     {selectedMedia.type}
@@ -663,28 +668,28 @@ export function MediaBrowserTool() {
                   )}
                 </Flex>
 
-                <Stack space={2}>
+                <Stack gap={2}>
                   <Text size={1} weight="semibold">Filename</Text>
                   <Text size={1} muted style={{ wordBreak: 'break-all' }}>
                     {selectedMedia.filename}
                   </Text>
                 </Stack>
 
-                <Stack space={2}>
+                <Stack gap={2}>
                   <Text size={1} weight="semibold">ID</Text>
                   <Text size={1} muted style={{ fontFamily: 'monospace' }}>
                     {selectedMedia.id}
                   </Text>
                 </Stack>
 
-                <Stack space={2}>
+                <Stack gap={2}>
                   <Text size={1} weight="semibold">Uploaded</Text>
                   <Text size={1} muted>
                     {formatDate(selectedMedia.mtime)}
                   </Text>
                 </Stack>
 
-                <Stack space={2}>
+                <Stack gap={2}>
                   <Text size={1} weight="semibold">URL</Text>
                   <Text size={1} muted style={{ wordBreak: 'break-all' }}>
                     <a href={selectedMedia.url} target="_blank" rel="noopener noreferrer">
@@ -734,7 +739,7 @@ export function MediaBrowserTool() {
             style={{ maxWidth: 400 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <Stack space={4}>
+            <Stack gap={4}>
               <Heading size={1}>Delete file?</Heading>
               <Text>
                 Are you sure you want to delete <strong>{deleteConfirm.filename}</strong>?
@@ -785,7 +790,7 @@ export function MediaBrowserTool() {
             style={{ maxWidth: 500 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <Stack space={4}>
+            <Stack gap={4}>
               <Heading size={1}>Delete unused media</Heading>
 
               {loadingUnused ? (
@@ -814,7 +819,7 @@ export function MediaBrowserTool() {
 
                       {bulkDeleting && (
                         <Card padding={3} tone="caution" radius={2}>
-                          <Stack space={2}>
+                          <Stack gap={2}>
                             <Text size={1}>
                               Deleting... {bulkDeleteProgress.current} / {bulkDeleteProgress.total}
                             </Text>
@@ -888,7 +893,7 @@ export function MediaBrowserTool() {
             style={{ maxWidth: 500 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <Stack space={4}>
+            <Stack gap={4}>
               <Card padding={3} tone="critical" radius={2}>
                 <Flex align="center" gap={2}>
                   <TrashIcon />
@@ -899,7 +904,7 @@ export function MediaBrowserTool() {
               <Heading size={1}>Delete ALL media?</Heading>
 
               <Card padding={3} tone="critical" radius={2}>
-                <Stack space={2}>
+                <Stack gap={2}>
                   <Text weight="semibold">
                     This will permanently delete ALL {data?.total ?? 0} media files:
                   </Text>
@@ -918,7 +923,7 @@ export function MediaBrowserTool() {
 
               {bulkDeleting && (
                 <Card padding={3} tone="caution" radius={2}>
-                  <Stack space={2}>
+                  <Stack gap={2}>
                     <Text size={1}>
                       Deleting... {bulkDeleteProgress.current} / {bulkDeleteProgress.total}
                     </Text>
@@ -984,7 +989,7 @@ function MediaGrid({
   }
 
   return (
-    <Grid columns={[2, 3, 4, 5]} gap={3}>
+    <Grid gridTemplateColumns={[2, 3, 4, 5]} gap={3}>
       {media.map((file) => (
         <Card
           key={file.id}

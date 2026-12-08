@@ -1,5 +1,5 @@
 import { definePlugin } from 'sanity';
-import { ImageIcon } from '@sanity/icons';
+import { ImageIcon } from '@sanity/icons/Image';
 import { MediaBrowserTool } from './MediaBrowserTool';
 
 export const mediaBrowser = definePlugin({

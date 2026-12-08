@@ -2,7 +2,11 @@
 
 import React, { useCallback, useState, useId } from 'react';
 import { Box, Button, Card, Flex, Spinner, Stack, Text, Inline, Radio, Label } from '@sanity/ui';
-import { ImageIcon, PlayIcon, TrashIcon, UploadIcon, SearchIcon } from '@sanity/icons';
+import { ImageIcon } from '@sanity/icons/Image';
+import { PlayIcon } from '@sanity/icons/Play';
+import { TrashIcon } from '@sanity/icons/Trash';
+import { UploadIcon } from '@sanity/icons/Upload';
+import { SearchIcon } from '@sanity/icons/Search';
 import { set } from 'sanity';
 import type { ObjectInputProps } from 'sanity';
 import { uploadFile, deleteFile } from './api';
@@ -194,7 +198,7 @@ export default function MediaUploadInput(props: ObjectInputProps) {
   if (uploading) {
     return (
       <Card padding={4} border radius={2}>
-        <Stack space={3}>
+        <Stack gap={3}>
           <Flex align="center" justify="center" gap={3}>
             <Spinner muted />
             <Text muted>
@@ -228,7 +232,7 @@ export default function MediaUploadInput(props: ObjectInputProps) {
   // Render image preview
   if (value?.url && mediaType === 'image') {
     return (
-      <Stack space={3}>
+      <Stack gap={3}>
         <Card border radius={2} overflow="hidden">
           <Box
             style={{
@@ -298,7 +302,7 @@ export default function MediaUploadInput(props: ObjectInputProps) {
   // Render video preview
   if (value?.url && mediaType === 'video') {
     return (
-      <Stack space={3}>
+      <Stack gap={3}>
         <Card border radius={2} overflow="hidden">
           <Box style={{ position: 'relative', paddingBottom: '56.25%', background: '#1a1a1a' }}>
             <video
@@ -363,7 +367,7 @@ export default function MediaUploadInput(props: ObjectInputProps) {
   const filterType = mediaType === 'image' ? 'image' : 'video';
 
   return (
-    <Stack space={3}>
+    <Stack gap={3}>
       {/* Media Picker Modal */}
       {showMediaPicker && (
         <MediaPicker
@@ -376,14 +380,14 @@ export default function MediaUploadInput(props: ObjectInputProps) {
       {/* Media type toggle */}
       {!readOnly && (
         <Card padding={3} border radius={2}>
-          <Inline space={4}>
+          <Inline gap={4}>
             <Flex align="center" gap={2}>
               <Radio
                 id={`${inputId}-image`}
                 checked={mediaType === 'image'}
                 onChange={() => handleMediaTypeChange('image')}
               />
-              <Label htmlFor={`${inputId}-image`} style={{ cursor: 'pointer' }}>
+              <Label as="label" htmlFor={`${inputId}-image`} style={{ cursor: 'pointer' }}>
                 <Flex align="center" gap={2}>
                   <ImageIcon />
                   <Text size={1}>Image</Text>
@@ -396,7 +400,7 @@ export default function MediaUploadInput(props: ObjectInputProps) {
                 checked={mediaType === 'video'}
                 onChange={() => handleMediaTypeChange('video')}
               />
-              <Label htmlFor={`${inputId}-video`} style={{ cursor: 'pointer' }}>
+              <Label as="label" htmlFor={`${inputId}-video`} style={{ cursor: 'pointer' }}>
                 <Flex align="center" gap={2}>
                   <PlayIcon />
                   <Text size={1}>Video</Text>
