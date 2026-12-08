@@ -47,13 +47,16 @@ export async function POST(request: NextRequest) {
   const rawTitle = body.title ?? query.get('title');
   const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
   const publish = body.publish === true || query.get('publish') === 'true';
-  const media = Array.isArray(body.media) ? (body.media as UploadResponse[]) : [];
-  const valid = media.every(
+  const items = Array.isArray(body.media) ? (body.media as (UploadResponse & { error?: string })[]) : [];
+  // Keep the uploads that worked: one failed file shouldn't sink a 30-item share
+  const media = items.filter(
     (m) => m && typeof m.url === 'string' && (m.type === 'image' || m.type === 'video')
   );
-  if (!title || media.length === 0 || !valid) {
+  const failed = items.length - media.length;
+  if (!title || media.length === 0) {
+    const uploadError = items.find((m) => m?.error)?.error;
     return NextResponse.json(
-      { error: 'Need a title and at least one media upload result ({ type, url, ... })' },
+      { error: !title ? 'Missing title' : `No uploads succeeded${uploadError ? `: ${uploadError}` : ''}` },
       { status: 400 }
     );
   }
@@ -74,5 +77,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: `Sanity: ${doc.message}` }, { status: 502 });
   }
 
-  return NextResponse.json({ id: doc._id, published: publish });
+  const message =
+    `${publish ? 'Published' : 'Saved draft'} "${title}" with ${media.length} item${media.length === 1 ? '' : 's'}` +
+    (failed ? `, ${failed} failed to upload` : '');
+  return NextResponse.json({ id: doc._id, published: publish, failed, message });
 }
