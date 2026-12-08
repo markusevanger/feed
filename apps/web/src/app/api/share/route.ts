@@ -29,6 +29,15 @@ const slugify = (title: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 96);
 
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
 export async function POST(request: NextRequest) {
   if (!process.env.SANITY_API_WRITE_TOKEN) {
     return NextResponse.json({ error: 'SANITY_API_WRITE_TOKEN not configured' }, { status: 500 });
@@ -53,6 +62,11 @@ export async function POST(request: NextRequest) {
     (m) => m && typeof m.url === 'string' && (m.type === 'image' || m.type === 'video')
   );
   const failed = items.length - media.length;
+
+  // Random order, with videos spread evenly through the post instead of clumped together
+  const videos = shuffle(media.filter((m) => m.type === 'video'));
+  const ordered = shuffle(media.filter((m) => m.type !== 'video'));
+  videos.forEach((v, k) => ordered.splice(Math.floor(((k + 0.5) * media.length) / videos.length), 0, v));
   if (!title || media.length === 0) {
     const uploadError = items.find((m) => m?.error)?.error;
     return NextResponse.json(
@@ -68,7 +82,7 @@ export async function POST(request: NextRequest) {
       _type: 'post',
       title,
       slug: { _type: 'slug', current: `${slugify(title) || 'post'}-${id.slice(0, 6)}` },
-      media: media.map((m) => toSelfHostedMedia(m, nanoid())),
+      media: ordered.map((m) => toSelfHostedMedia(m, nanoid())),
     })
     .catch((err: Error) => err);
 
