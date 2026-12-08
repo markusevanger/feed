@@ -18,6 +18,8 @@ export interface VideoCodecInfo {
   videoCodec: string | null;
   audioCodec: string | null;
   isWebCompatible: boolean;
+  /** H.264/AAC in a non-MP4 container (e.g. iPhone .mov): rewrap, no re-encode */
+  canRemux: boolean;
 }
 
 export interface TranscodeResult {
@@ -54,13 +56,15 @@ export async function analyzeVideoCodecs(filePath: string): Promise<VideoCodecIn
     const isH264 = videoCodec && WEB_COMPATIBLE_VIDEO_CODECS.includes(videoCodec);
     const isAACOrNoAudio = !audioCodec || WEB_COMPATIBLE_AUDIO_CODECS.includes(audioCodec);
 
-    const isWebCompatible = isMP4Container && isH264 && isAACOrNoAudio;
+    const canRemux = Boolean(isH264 && isAACOrNoAudio);
+    const isWebCompatible = isMP4Container && canRemux;
 
     return {
       container,
       videoCodec,
       audioCodec,
       isWebCompatible,
+      canRemux,
     };
   } catch (error) {
     console.warn('Failed to analyze video codecs:', error);
@@ -70,6 +74,7 @@ export async function analyzeVideoCodecs(filePath: string): Promise<VideoCodecIn
       videoCodec: null,
       audioCodec: null,
       isWebCompatible: false,
+      canRemux: false,
     };
   }
 }
@@ -86,17 +91,23 @@ export function needsTranscoding(codecInfo: VideoCodecInfo): boolean {
  */
 export async function transcodeVideo(
   inputPath: string,
-  outputPath: string
+  outputPath: string,
+  remux = false
 ): Promise<TranscodeResult> {
   return new Promise((resolve, reject) => {
+    const codecArgs = remux
+      ? ['-c', 'copy']
+      : [
+          '-c:v', 'libx264',
+          '-crf', String(TRANSCODE_CRF),
+          '-preset', TRANSCODE_PRESET,
+          '-pix_fmt', 'yuv420p', // Maximum browser compatibility
+          '-c:a', 'aac',
+          '-b:a', TRANSCODE_AUDIO_BITRATE,
+        ];
     const args = [
       '-i', inputPath,
-      '-c:v', 'libx264',
-      '-crf', String(TRANSCODE_CRF),
-      '-preset', TRANSCODE_PRESET,
-      '-pix_fmt', 'yuv420p', // Maximum browser compatibility
-      '-c:a', 'aac',
-      '-b:a', TRANSCODE_AUDIO_BITRATE,
+      ...codecArgs,
       '-movflags', '+faststart', // Enable instant playback
       '-y', // Overwrite output
       outputPath,

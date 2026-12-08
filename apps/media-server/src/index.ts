@@ -196,7 +196,7 @@ app.use(
 // Rate limiting for upload endpoint
 const uploadLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 20, // 20 uploads per minute
+  max: 100, // 100 uploads per minute (phone shares can send 20+ items at once)
   message: { error: 'Too many uploads, please try again later' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -446,7 +446,7 @@ app.post(
             finalFilename = `${id}.mp4`;
             const finalPath = path.join(UPLOAD_DIR, 'videos', finalFilename);
 
-            const transcodeResult = await transcodeVideo(tempPath, finalPath);
+            const transcodeResult = await transcodeVideo(tempPath, finalPath, codecInfo.canRemux);
             console.log(`Transcoding complete: ${transcodeResult.transcoded}`);
 
             finalMimeType = 'video/mp4';
