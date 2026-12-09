@@ -1,12 +1,13 @@
 "use client"
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import Image from 'next/image'
 import MetadataDialog from "./MetadataDialog";
 import Video from "./Video";
 import { MediaLightbox } from "./MediaLightbox";
 import { cn } from "@/lib/utils";
 import { useMediaVisibility } from "@/hooks/useMediaVisibility";
+import { useDepixelate } from "@/hooks/useDepixelate";
 import type { SelfHostedMedia } from "../../sanity.types";
 
 // Re-export types for use in other components
@@ -77,7 +78,12 @@ export default function FeedMedia({ media, colSpan }: FeedMediaProps) {
 function FeedImage({ media, colSpan }: FeedMediaProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { shouldLoad: showImage } = useMediaVisibility(containerRef);
-  const [imageLoaded, setImageLoaded] = useState(false);
+  const { canvasRef, revealed, start, reset } = useDepixelate();
+
+  // Deloaded: forget the reveal so the image depixelates again when it comes back
+  useEffect(() => {
+    if (!showImage) reset();
+  }, [showImage, reset]);
 
   const dateTimeOriginal = media.exif?.dateTime;
   const createdAt = dateTimeOriginal ? new Date(dateTimeOriginal) : undefined;
@@ -99,11 +105,10 @@ function FeedImage({ media, colSpan }: FeedMediaProps) {
       aspectRatio={media.aspectRatio || 1}
     >
       <div ref={containerRef} className="relative w-full h-full">
-        {/* LQIP placeholder - always visible as background */}
-        {/* Uses GPU-accelerated blur via CSS class for better scroll perf */}
+        {/* LQIP placeholder - always visible as background, as hard pixels */}
         {media.lqip && (
           <div
-            className="absolute inset-0 z-0 rounded-lg lqip-blur"
+            className="absolute inset-0 z-0 rounded-lg lqip-pixel"
             style={{
               backgroundImage: `url(${media.lqip})`,
               backgroundSize: 'cover',
@@ -111,6 +116,15 @@ function FeedImage({ media, colSpan }: FeedMediaProps) {
             }}
           />
         )}
+
+        {/* Depixelate animation, between the LQIP and the image */}
+        <canvas
+          ref={canvasRef}
+          width={0}
+          height={0}
+          aria-hidden
+          className="absolute inset-0 z-[5] w-full h-full [image-rendering:pixelated]"
+        />
 
         {/* Image - conditionally rendered based on visibility */}
         {showImage && (
@@ -124,15 +138,15 @@ function FeedImage({ media, colSpan }: FeedMediaProps) {
           >
             <Image
               className={cn(
-                "relative z-10 rounded-lg w-full h-full object-cover transition-opacity duration-300",
-                imageLoaded ? "opacity-100" : "opacity-0"
+                "relative z-10 rounded-lg w-full h-full object-cover transition-opacity duration-150 ease-[cubic-bezier(0.23,0.82,0.38,1.01)]",
+                revealed ? "opacity-100" : "opacity-0"
               )}
               alt={media.alt || "Image"}
               src={media.url!}
               width={width}
               height={height}
               loading="eager" // We control lazy loading via IntersectionObserver
-              onLoad={() => setImageLoaded(true)}
+              onLoad={(e) => start(e.currentTarget)}
             />
           </MediaLightbox>
         )}

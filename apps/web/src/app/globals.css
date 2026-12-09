@@ -156,10 +156,7 @@
   }
 }
 
-/* GPU-accelerated LQIP blur placeholder */
-.lqip-blur {
-  filter: blur(20px);
-  transform: scale(1.1) translateZ(0);
-  will-change: transform;
-  backface-visibility: hidden;
+/* LQIP placeholder: the 20px thumbnail scaled up as hard pixels */
+.lqip-pixel {
+  image-rendering: pixelated;
 }

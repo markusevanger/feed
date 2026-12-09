@@ -4,6 +4,8 @@ import { useRef, useEffect } from "react";
 import { SelfHostedMedia } from "./FeedMedia";
 import { VideoControls, useVideoControls } from "./ui/VideoControls";
 import { useMediaVisibility, VisibilityState } from "@/hooks/useMediaVisibility";
+import { useDepixelate } from "@/hooks/useDepixelate";
+import { cn } from "@/lib/utils";
 
 // Polyfill requestIdleCallback for Safari
 const requestIdleCallbackPolyfill =
@@ -29,6 +31,7 @@ export default function Video({ video, videoRef, showControls = true, visibility
   const internalRef = useRef<HTMLVideoElement>(null);
   const activeRef = videoRef || internalRef;
   const controls = useVideoControls(activeRef);
+  const { canvasRef, revealed, start, reset } = useDepixelate();
 
   // Use provided visibility or track our own
   const ownVisibility = useMediaVisibility(containerRef);
@@ -37,6 +40,11 @@ export default function Video({ video, videoRef, showControls = true, visibility
   // Source is only attached while near the viewport, so off-screen videos
   // never download and far-away ones release their memory.
   const src = shouldLoad ? video.url ?? undefined : undefined;
+
+  // Source removed: forget the reveal so the first frame depixelates again when it comes back
+  useEffect(() => {
+    if (!src) reset();
+  }, [src, reset]);
 
   // Pause/play based on visibility
   useEffect(() => {
@@ -64,11 +72,10 @@ export default function Video({ video, videoRef, showControls = true, visibility
 
   return (
     <div ref={containerRef} className="group relative w-full h-full overflow-hidden rounded-lg">
-      {/* Layer 1 (bottom): LQIP blur placeholder */}
-      {/* Uses GPU-accelerated blur via CSS class for better scroll perf */}
+      {/* Layer 1 (bottom): LQIP placeholder, as hard pixels */}
       {video.lqip && (
         <div
-          className="absolute inset-0 z-10 lqip-blur"
+          className="absolute inset-0 z-10 lqip-pixel"
           style={{
             backgroundImage: `url(${video.lqip})`,
             backgroundSize: 'cover',
@@ -86,12 +93,25 @@ export default function Video({ video, videoRef, showControls = true, visibility
         />
       )}
 
+      {/* Depixelate animation of the first frame, under the video */}
+      <canvas
+        ref={canvasRef}
+        width={0}
+        height={0}
+        aria-hidden
+        className="absolute inset-0 z-[25] w-full h-full [image-rendering:pixelated]"
+      />
+
       {/* Layer 3 (top): Video - covers thumbnail when playing */}
       <video
         ref={activeRef}
         muted
         loop
-        className="absolute inset-0 w-full h-full object-cover z-30"
+        onLoadedData={(e) => start(e.currentTarget)}
+        className={cn(
+          "absolute inset-0 w-full h-full object-cover z-30 transition-opacity duration-150 ease-[cubic-bezier(0.23,0.82,0.38,1.01)]",
+          revealed ? "opacity-100" : "opacity-0"
+        )}
         playsInline
         preload="auto"
       >
