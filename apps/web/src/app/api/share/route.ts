@@ -7,10 +7,12 @@ import { toSelfHostedMedia, type UploadResponse } from '@feed/shared';
 // files go straight to the media server (Vercel caps bodies at 4.5 MB), then the
 // Shortcut posts the upload results here and we create the post.
 //
-// Body: { "title": string, "media": UploadResponse[], "publish"?: boolean }
-//   or: a bare UploadResponse[] with ?title=...&publish=true in the query string
+// Body: { "title": string, "media": UploadResponse[], "publish"?: boolean, "date"?: string }
+//   or: a bare UploadResponse[] with ?title=...&publish=true&date=... in the query string
 //       (easier to build in Shortcuts, and no JSON escaping of the title).
 // Creates a draft unless publish is true, so it can be reviewed in the Studio first.
+// date (ISO 8601) becomes the post's _createdAt, which orders the feed. Without it the newest
+// EXIF date in the post is used, so a trip lands where it happened instead of at upload time.
 
 const writeClient = createClient({
   projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
@@ -43,7 +45,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'SANITY_API_WRITE_TOKEN not configured' }, { status: 500 });
   }
 
-  let body: { title?: unknown; media?: unknown; publish?: unknown };
+  let body: { title?: unknown; media?: unknown; publish?: unknown; date?: unknown };
   try {
     // Parse text so the Shortcut doesn't need to get Content-Type exactly right
     const parsed = JSON.parse(await request.text());
@@ -75,11 +77,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const rawDate =
+    body.date ?? query.get('date') ?? media.map((m) => m.exif?.dateTime).filter(Boolean).sort().pop();
+  const date = typeof rawDate === 'string' && rawDate ? new Date(rawDate) : undefined;
+  if (date && isNaN(date.getTime())) {
+    return NextResponse.json({ error: `Invalid date "${rawDate}", use ISO 8601` }, { status: 400 });
+  }
+
   const id = crypto.randomUUID();
   const doc = await writeClient
     .create({
       _id: publish ? id : `drafts.${id}`,
       _type: 'post',
+      // Sanity keeps a supplied _createdAt on create (not on replace)
+      ...(date && { _createdAt: date.toISOString() }),
       title,
       slug: { _type: 'slug', current: `${slugify(title) || 'post'}-${id.slice(0, 6)}` },
       media: ordered.map((m) => toSelfHostedMedia(m, nanoid())),

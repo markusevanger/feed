@@ -1,0 +1,155 @@
+"""Generate the "Post to feed" iOS share-sheet shortcut as an unsigned plist.
+
+Usage: python3 make_shortcut.py <out.shortcut>   (then: shortcuts sign -i <out> -o "Post to feed.shortcut")
+"""
+import plistlib
+import sys
+import uuid
+
+OBJ = "\ufffc"  # object replacement char marking where a variable sits inside text
+
+out = sys.argv[1]
+UPLOAD_URL = "https://cdn.markusevanger.no/upload"
+SHARE_URL = "https://feed.markusevanger.no/api/share"
+NAME = "Post to feed"
+
+
+def uid():
+    return str(uuid.uuid4()).upper()
+
+
+def out_ref(output_uuid, name):
+    return {"Type": "ActionOutput", "OutputUUID": output_uuid, "OutputName": name}
+
+
+def var_ref(name):
+    return {"Type": "Variable", "VariableName": name}
+
+
+def attach(value):
+    return {"Value": value, "WFSerializationType": "WFTextTokenAttachment"}
+
+
+def text(*parts):
+    """Text with inline variables: parts are str or reference dicts."""
+    s, attachments = "", {}
+    for p in parts:
+        if isinstance(p, str):
+            s += p
+        else:
+            attachments[f"{{{len(s.encode('utf-16-le')) // 2}, 1}}"] = p
+            s += OBJ
+    return {"Value": {"string": s, "attachmentsByRange": attachments}, "WFSerializationType": "WFTextTokenString"}
+
+
+def dictionary(items):
+    return {"Value": {"WFDictionaryFieldValueItems": items}, "WFSerializationType": "WFDictionaryFieldValue"}
+
+
+def action(ident, **params):
+    return {"WFWorkflowActionIdentifier": f"is.workflow.actions.{ident}", "WFWorkflowActionParameters": params}
+
+
+auth_header = dictionary([
+    {"WFItemType": 0, "WFKey": text("Authorization"), "WFValue": text("Bearer ", var_ref("APIKey"))}
+])
+
+u_key, u_title, u_imgs, u_conv, u_upload, u_combined, u_body, u_enc, u_share, u_msg = (uid() for _ in range(10))
+loop, branch, menu, done = uid(), uid(), uid(), uid()
+u_newest, u_created, u_date, u_iso = uid(), uid(), uid(), uid()
+
+
+def set_text(var, value):
+    u = uid()
+    return [action("gettext", UUID=u, WFTextActionText=value),
+            action("setvariable", WFVariableName=var, WFInput=attach(out_ref(u, "Text")))]
+
+
+actions = [
+    # Paste the MEDIA_API_KEY into this block after importing
+    action("gettext", UUID=u_key, WFTextActionText="PASTE KEY HERE"),
+    action("setvariable", WFVariableName="APIKey", WFInput=attach(out_ref(u_key, "Text"))),
+    action("ask", UUID=u_title, WFAskActionPrompt="Post title", WFInputType="Text", WFAllowsMultilineText=False),
+    action("setvariable", WFVariableName="Title", WFInput=attach(out_ref(u_title, "Provided Input"))),
+    # Post date, prefilled with the newest shared item's date; it orders the feed (server: ?date=)
+    action("filter.files", UUID=u_newest, WFContentItemInputParameter=attach({"Type": "ExtensionInput"}),
+           WFContentItemSortProperty="Creation Date", WFContentItemSortOrder="Latest First",
+           WFContentItemLimitEnabled=True, WFContentItemLimitNumber=1.0),
+    action("properties.files", UUID=u_created, WFInput=attach(out_ref(u_newest, "Files")),
+           WFContentItemPropertyName="Creation Date"),
+    action("ask", UUID=u_date, WFAskActionPrompt="Post date", WFInputType="Date",
+           WFAskActionDefaultAnswerDate=text(out_ref(u_created, "Creation Date"))),
+    action("format.date", UUID=u_iso, WFDate=text(out_ref(u_date, "Provided Input")),
+           WFDateFormatStyle="ISO 8601", WFISO8601IncludeTime=False),
+    action("choosefrommenu", GroupingIdentifier=menu, WFControlFlowMode=0, WFMenuPrompt="Publish now?",
+           WFMenuItems=["Publish now", "Save as draft"]),
+    action("choosefrommenu", GroupingIdentifier=menu, WFControlFlowMode=1, WFMenuItemTitle="Publish now"),
+    *set_text("Publish", "true"),
+    action("choosefrommenu", GroupingIdentifier=menu, WFControlFlowMode=1, WFMenuItemTitle="Save as draft"),
+    *set_text("Publish", "false"),
+    action("choosefrommenu", GroupingIdentifier=menu, WFControlFlowMode=2, UUID=uid()),
+]
+
+actions += [
+    action("repeat.each", GroupingIdentifier=loop, WFControlFlowMode=0, WFInput=attach({"Type": "ExtensionInput"})),
+    # iPhone photos are HEIC, which the media server can't decode (no HEVC in sharp's prebuilt
+    # libvips). Convert those to JPEG keeping EXIF/GPS; JPEG/PNG and videos pass through untouched.
+    # (Checking "is image" doesn't work: Get Images returns a frame for videos.)
+    action("setvariable", WFVariableName="File", WFInput=attach(var_ref("Repeat Item"))),
+    action("properties.files", UUID=u_imgs, WFInput=attach(var_ref("Repeat Item")),
+           WFContentItemPropertyName="File Extension"),
+    action("conditional", GroupingIdentifier=branch, WFControlFlowMode=0, WFCondition=99,
+           WFConditionalActionString="hei",
+           WFInput={"Type": "Variable", "Variable": attach(out_ref(u_imgs, "File Extension"))}),
+    action("image.convert", UUID=u_conv, WFInput=attach(var_ref("Repeat Item")),
+           WFImageFormat="JPEG", WFImageCompressionQuality=0.9, WFImagePreserveMetadata=True),
+    action("setvariable", WFVariableName="File", WFInput=attach(out_ref(u_conv, "Converted Image"))),
+    action("conditional", GroupingIdentifier=branch, WFControlFlowMode=2, UUID=uid()),
+    action("downloadurl", UUID=u_upload, WFURL=UPLOAD_URL, WFHTTPMethod="POST", Advanced=True, ShowHeaders=True,
+           WFHTTPHeaders=auth_header, WFHTTPBodyType="Form",
+           WFFormValues=dictionary([{
+               "WFItemType": 5,
+               "WFKey": text("file"),
+               "WFValue": {"Value": attach(var_ref("File")), "WFSerializationType": "WFTokenAttachmentParameterState"},
+           }])),
+    action("appendvariable", WFVariableName="Uploads", WFInput=attach(out_ref(u_upload, "Contents of URL"))),
+    action("repeat.each", GroupingIdentifier=loop, WFControlFlowMode=2, UUID=uid()),
+    # Body is a bare JSON array of upload results; title goes in the query string (no JSON escaping)
+    action("text.combine", UUID=u_combined, text=attach(var_ref("Uploads")),
+           WFTextSeparator="Custom", WFTextCustomSeparator=","),
+    action("gettext", UUID=u_body, WFTextActionText=text("[", out_ref(u_combined, "Combined Text"), "]")),
+    action("urlencode", UUID=u_enc, WFInput=text(var_ref("Title")), WFEncodeMode="Encode"),
+    action("downloadurl", UUID=u_share, WFURL=text(SHARE_URL, "?publish=", var_ref("Publish"), "&date=", out_ref(u_iso, "Formatted Date"),
+                                      "&title=", out_ref(u_enc, "URL Encoded Text")),
+           WFHTTPMethod="POST", Advanced=True, ShowHeaders=True, WFHTTPHeaders=auth_header,
+           WFHTTPBodyType="File", WFRequestVariable=attach(out_ref(u_body, "Text"))),
+    # Server returns {message} on success; anything else (401 text, {error}) is shown raw
+    action("getvalueforkey", UUID=u_msg, WFInput=attach(out_ref(u_share, "Contents of URL")),
+           WFDictionaryKey="message", WFGetDictionaryValueType="Value"),
+    action("conditional", GroupingIdentifier=done, WFControlFlowMode=0, WFCondition=100,
+           WFInput={"Type": "Variable", "Variable": attach(out_ref(u_msg, "Dictionary Value"))}),
+    action("notification", WFNotificationActionTitle="Feed",
+           WFNotificationActionBody=text(out_ref(u_msg, "Dictionary Value"))),
+    action("conditional", GroupingIdentifier=done, WFControlFlowMode=1),
+    action("notification", WFNotificationActionTitle="Feed: post failed",
+           WFNotificationActionBody=text(out_ref(u_share, "Contents of URL"))),
+    action("conditional", GroupingIdentifier=done, WFControlFlowMode=2, UUID=uid()),
+]
+
+workflow = {
+    "WFWorkflowName": NAME,
+    "WFWorkflowClientVersion": "2607.0.2",
+    "WFWorkflowMinimumClientVersion": 900,
+    "WFWorkflowMinimumClientVersionString": "900",
+    "WFWorkflowIcon": {"WFWorkflowIconStartColor": 463140863, "WFWorkflowIconGlyphNumber": 61459},
+    "WFWorkflowTypes": ["ActionExtension"],
+    "WFWorkflowInputContentItemClasses": ["WFImageContentItem", "WFPhotoMediaContentItem", "WFAVAssetContentItem"],
+    "WFWorkflowHasShortcutInputVariables": True,
+    "WFWorkflowOutputContentItemClasses": [],
+    "WFWorkflowImportQuestions": [],
+    "WFWorkflowActions": actions,
+}
+
+with open(out, "wb") as f:
+    plistlib.dump(workflow, f, fmt=plistlib.FMT_BINARY)
+print(f"wrote {out}: {len(actions)} actions")
