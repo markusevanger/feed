@@ -18,6 +18,7 @@ interface MediaWrapperProps {
   createdAt?: Date;
   metadata?: SelfHostedMedia;
   className?: string;
+  style?: React.CSSProperties;
 }
 
 const isHorizontal = (aspectRatio: number) => aspectRatio > 1;
@@ -36,7 +37,7 @@ const getSpanClass = (span: number) => {
 // Mobile: Use aspect ratio for natural sizing
 const ROW_HEIGHT_DESKTOP = "lg:h-[32rem]";
 
-export function MediaWrapper({ children, createdAt, metadata, className, aspectRatio }: MediaWrapperProps & { aspectRatio?: number }) {
+export function MediaWrapper({ children, createdAt, metadata, className, style, aspectRatio }: MediaWrapperProps & { aspectRatio?: number }) {
   // Mobile: use aspect ratio for natural height, Desktop: fixed height for grid
   const mobileAspectClass = aspectRatio
     ? aspectRatio > 1
@@ -45,7 +46,7 @@ export function MediaWrapper({ children, createdAt, metadata, className, aspectR
     : "aspect-video";
 
   return (
-    <div className={cn(`relative w-full overflow-hidden rounded-lg`, mobileAspectClass, ROW_HEIGHT_DESKTOP, className)}>
+    <div style={style} className={cn(`relative w-full overflow-hidden rounded-lg`, mobileAspectClass, ROW_HEIGHT_DESKTOP, className)}>
       {children}
       {metadata && metadata.mediaType === 'image' && (
         <MetadataDialog
@@ -61,21 +62,23 @@ interface FeedMediaProps {
   media: SelfHostedMedia;
   /** Override the column span (used by grid layout algorithm) */
   colSpan?: 1 | 2 | 3;
+  /** Float layout CSS vars (floatVars in grid-layout.ts) */
+  style?: React.CSSProperties;
 }
 
-export default function FeedMedia({ media, colSpan }: FeedMediaProps) {
+export default function FeedMedia({ media, colSpan, style }: FeedMediaProps) {
   // Skip if no URL (media not yet uploaded)
   if (!media.url) return null;
 
   if (media.mediaType === 'image') {
-    return <FeedImage media={media} colSpan={colSpan} />;
+    return <FeedImage media={media} colSpan={colSpan} style={style} />;
   }
 
   // Video
-  return <FeedVideo media={media} colSpan={colSpan} />;
+  return <FeedVideo media={media} colSpan={colSpan} style={style} />;
 }
 
-function FeedImage({ media, colSpan }: FeedMediaProps) {
+function FeedImage({ media, colSpan, style }: FeedMediaProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { shouldLoad: showImage } = useMediaVisibility(containerRef);
   const { canvasRef, revealed, start, reset } = useDepixelate();
@@ -102,6 +105,7 @@ function FeedImage({ media, colSpan }: FeedMediaProps) {
       createdAt={createdAt}
       metadata={media}
       className={spanClass}
+      style={style}
       aspectRatio={media.aspectRatio || 1}
     >
       <div ref={containerRef} className="relative w-full h-full">
@@ -169,7 +173,7 @@ function FeedImage({ media, colSpan }: FeedMediaProps) {
   );
 }
 
-function FeedVideo({ media, colSpan }: FeedMediaProps) {
+function FeedVideo({ media, colSpan, style }: FeedMediaProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const horizontal = media.orientation === 'horizontal';
 
@@ -182,7 +186,7 @@ function FeedVideo({ media, colSpan }: FeedMediaProps) {
   const mobileAspectClass = horizontal ? "aspect-video" : "aspect-[3/4]";
 
   return (
-    <div className={cn(
+    <div style={style} className={cn(
       "relative w-full overflow-hidden rounded-lg",
       mobileAspectClass,
       ROW_HEIGHT_DESKTOP,

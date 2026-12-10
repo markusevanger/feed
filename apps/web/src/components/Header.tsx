@@ -5,11 +5,29 @@ import MobiusStripLogo from "./MobiusStripLogo";
 
 const MESSAGE_CHARS = "<33333by<3markus<333333no<3please<3stop<3this<3will overflow!!!!asdfqwerzxcvwhydoesthisexist_________okay_tired_yet?".split("");
 
+const LAYOUTS = ["grid", "float", "organic"] as const;
+
 export default function Header() {
   const [isVisible, setIsVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
   const [charIndex, setCharIndex] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
+  const [layout, setLayout] = useState<(typeof LAYOUTS)[number]>("grid");
+
+  // Feed layout variant: CSS reads data-layout on <html> (globals.css), set before paint by layout.tsx
+  useEffect(() => {
+    const current = document.documentElement.dataset.layout;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync the label with what the head script applied
+    if (LAYOUTS.includes(current as never)) setLayout(current as (typeof LAYOUTS)[number]);
+  }, []);
+  const cycleLayout = () => {
+    const next = LAYOUTS[(LAYOUTS.indexOf(layout) + 1) % LAYOUTS.length];
+    setLayout(next);
+    document.documentElement.dataset.layout = next;
+    try {
+      localStorage.setItem("layout", next);
+    } catch {} // storage blocked: the choice just won't persist
+  };
 
   useEffect(() => {
     const handleScroll = () => {
@@ -89,6 +107,13 @@ export default function Header() {
               ))}
             </span>
           )}
+          <button
+            onClick={cycleLayout}
+            className="font-mono text-xs px-2 py-1 rounded-full bg-muted opacity-60 hover:opacity-100 transition-opacity"
+            aria-label="Toggle feed layout"
+          >
+            {layout}
+          </button>
           <button
             onClick={handleLogoClick}
             className="cursor-pointer hover:scale-105 active:scale-95 transition-transform"

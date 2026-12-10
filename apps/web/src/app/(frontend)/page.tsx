@@ -8,7 +8,7 @@ import { HeroGlobeProvider } from "@/contexts/HeroGlobeContext";
 import IntroAnimation from "@/components/IntroAnimation";
 import MobiusStripLogo from "@/components/MobiusStripLogo";
 import PostFilterBadges from "@/components/PostFilterBadges";
-import { packIntoRows } from "@/lib/grid-layout";
+import { floatLayout, organicLayout, packIntoRows } from "@/lib/grid-layout";
 import { client } from "@/sanity/lib/client";
 import { isSameDay } from "date-fns";
 import Link from "next/link";
@@ -240,21 +240,33 @@ export default async function Page() {
                       <p className="text-xs text-accent-foreground font-mono ">posted @ {new Date(post._createdAt).toLocaleDateString()}</p>
                     </div>
                   </div>
-                  <div className="flex flex-col lg:grid lg:grid-cols-3 gap-4 py-4 lg:p-8">
-                    {post.media && post.media.length > 0 ? (
-                      packIntoRows(post.media).flatMap((row) =>
-                        row.items.map((item) => (
+                  {(() => {
+                    // Only media that renders (FeedMedia skips items without a url), or the layouts get holes
+                    const media = (post.media ?? []).filter((m) => m.url);
+                    if (!media.length) {
+                      return <p className="text-muted-foreground font-mono text-center py-8">no media :(</p>;
+                    }
+                    const items = packIntoRows(media).flatMap((row) => row.items);
+                    // Seed from the post id, so publishing a new post doesn't reshuffle the others
+                    const seed = [...post._id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1000, 0);
+                    const float = floatLayout(items.map((it) => it.media), seed);
+                    const organic = organicLayout(items.map((it) => it.media), seed);
+                    return (
+                      <div
+                        className="feed-media flex flex-col lg:grid lg:grid-cols-3 gap-4 py-4 lg:p-8"
+                        style={{ "--oh": organic.height } as React.CSSProperties}
+                      >
+                        {items.map((item, i) => (
                           <FeedMedia
                             key={item.media._key}
                             media={item.media}
                             colSpan={item.colSpan as 1 | 2 | 3}
+                            style={{ ...float[i], ...organic.styles[i] }}
                           />
-                        ))
-                      )
-                    ) : (
-                      <p className="text-muted-foreground font-mono col-span-3 text-center py-8">no media :(</p>
-                    )}
-                  </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               ))
             ) : (

@@ -160,3 +160,39 @@
 .lqip-pixel {
   image-rendering: pixelated;
 }
+/* Float + organic layouts (toggle in Header), vars from floatLayout() / organicLayout() in grid-layout.ts.
+   Unlayered, so they beat the grid's Tailwind utilities without !important.
+   Mobile is too narrow for side by side: both just wander down one column there. */
+:is([data-layout="float"], [data-layout="organic"]) .feed-media {
+  display: block;
+}
+:is([data-layout="float"], [data-layout="organic"]) .feed-media > * {
+  --w: min(100%, calc(var(--fw) * 1.8));
+  width: var(--w);
+  height: auto;
+  aspect-ratio: var(--ar);
+  margin-left: calc((100% - var(--w)) * var(--fx));
+  margin-top: 1rem;
+  box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.5);
+}
+@media (min-width: 1024px) {
+  [data-layout="float"] .feed-media > * {
+    --w: var(--fw);
+    margin-top: var(--fg);
+    margin-bottom: var(--fmb, 0);
+  }
+  /* Organic: absolute positions; the column's height comes from its aspect ratio */
+  [data-layout="organic"] .feed-media {
+    position: relative;
+    padding: 0;
+    margin-block: 2rem;
+    aspect-ratio: 100 / var(--oh);
+  }
+  [data-layout="organic"] .feed-media > * {
+    position: absolute;
+    margin: 0;
+    left: var(--ol);
+    top: var(--ot);
+    width: var(--ow);
+  }
+}
