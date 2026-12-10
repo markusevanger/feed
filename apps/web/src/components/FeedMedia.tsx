@@ -37,6 +37,8 @@ const getSpanClass = (span: number) => {
 // Mobile: Use aspect ratio for natural sizing
 const ROW_HEIGHT_DESKTOP = "lg:h-[32rem]";
 
+// isolate: each item's z-indexed layers (LQIP, depixelate canvas, media) stay inside it, so items
+// that overlap in the float/organic layouts don't interleave while loading
 export function MediaWrapper({ children, createdAt, metadata, className, style, aspectRatio }: MediaWrapperProps & { aspectRatio?: number }) {
   // Mobile: use aspect ratio for natural height, Desktop: fixed height for grid
   const mobileAspectClass = aspectRatio
@@ -46,7 +48,7 @@ export function MediaWrapper({ children, createdAt, metadata, className, style, 
     : "aspect-video";
 
   return (
-    <div style={style} className={cn(`relative w-full overflow-hidden rounded-lg`, mobileAspectClass, ROW_HEIGHT_DESKTOP, className)}>
+    <div style={style} className={cn(`relative isolate w-full overflow-hidden rounded-lg`, mobileAspectClass, ROW_HEIGHT_DESKTOP, className)}>
       {children}
       {metadata && metadata.mediaType === 'image' && (
         <MetadataDialog
@@ -187,7 +189,7 @@ function FeedVideo({ media, colSpan, style }: FeedMediaProps) {
 
   return (
     <div style={style} className={cn(
-      "relative w-full overflow-hidden rounded-lg",
+      "relative isolate w-full overflow-hidden rounded-lg",
       mobileAspectClass,
       ROW_HEIGHT_DESKTOP,
       spanClass,
