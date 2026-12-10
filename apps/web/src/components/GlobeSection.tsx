@@ -30,6 +30,23 @@ function locationToAngles(lat: number, lon: number): [number, number] {
   ];
 }
 
+/** Spherical centroid: mean of the unit vectors, so it works across the antimeridian.
+ *  Null when they cancel out (places all around the globe): there's no meaningful centre then. */
+function centerOf(locations: GlobeLocation[]): GlobeLocation | null {
+  let x = 0, y = 0, z = 0;
+  for (const { lat, lon } of locations) {
+    const la = (lat * Math.PI) / 180, lo = (lon * Math.PI) / 180;
+    x += Math.cos(la) * Math.cos(lo);
+    y += Math.cos(la) * Math.sin(lo);
+    z += Math.sin(la);
+  }
+  if (Math.hypot(x, y, z) < locations.length * 0.05) return null;
+  return {
+    lat: (Math.atan2(z, Math.hypot(x, y)) * 180) / Math.PI,
+    lon: (Math.atan2(y, x) * 180) / Math.PI,
+  };
+}
+
 /** Deduplicate locations by rounding to ~1km grid, keeping first label */
 function dedupeLocations(locations: GlobeLocation[]): GlobeLocation[] {
   const seen = new Map<string, GlobeLocation>();
@@ -135,6 +152,10 @@ export default function GlobeSection({
     let animationId: number;
     const canvas = canvasRef.current;
     let width = canvas.offsetWidth;
+
+    // Hero starts facing the middle of all places; only the spin, the default tilt stays
+    const center = mode === "hero" && heroLocations.length ? centerOf(heroLocations) : null;
+    if (center) [currentPhiRef.current] = locationToAngles(center.lat, center.lon);
 
     const initialMarkers =
       mode === "hero" && heroLocations.length
