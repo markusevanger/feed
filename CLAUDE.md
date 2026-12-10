@@ -75,7 +75,7 @@ pnpm --filter @feed/web sanity:typegen
   /hooks
     useMediaVisibility.ts         # Hook for lazy load/deload based on viewport
   /lib
-    grid-layout.ts                # Packs media into 3-column grid rows
+    grid-layout.ts                # organicLayout (feed positions + people tags); packIntoRows (Studio grid preview only)
   /sanity
     /schemaTypes                  # Sanity document/field schemas
     /plugins
@@ -100,12 +100,15 @@ docker-compose.yml      # Local development
 **Post** document contains:
 - `title` (string, required)
 - `slug` (slug, required)
+- `people` (array of references to `person`)
 - `media` (array of `selfHostedMedia`, mixed images and videos)
+
+**Person** document: `name` (required), `instagram` (handle without @), `website`. Shown as small @handles dotted around tagged posts.
 
 **selfHostedMedia** (discriminated union via `mediaType`):
 - `mediaType` - "image" | "video"
 - `url` - Direct URL to self-hosted file
-- `lqip` - Base64 blur placeholder (for both images and videos)
+- `lqip` - Base64 placeholder (for both images and videos), shown pixelated
 
 Image-specific fields:
 - `width`, `height`, `aspectRatio` - Dimensions
@@ -131,7 +134,9 @@ Video-specific fields:
 - Path alias: `@/*` maps to `./src/*` (in apps/web)
 - Shared types: `@feed/shared` for cross-package types
 - Tailwind uses OKLch color model with CSS variables
-- Grid layout: horizontal media spans 2 columns, vertical spans 1 (see `grid-layout.ts`)
+- Feed layout: organic, server-computed positions as CSS vars, seeded by post id (`organicLayout` in `grid-layout.ts`, CSS in `globals.css` `.feed-media`); mobile is one wandering column
+- Post order: `_createdAt desc`; set it per post on create (share API `?date=`), Sanity ignores it on replace
+- `lqip` placeholder is shown pixelated and depixelates into the media on load (`useDepixelate`)
 - Types generated via `sanity typegen` in `apps/web/sanity.types.ts`
 
 ### Media Deloading System
@@ -139,7 +144,7 @@ Video-specific fields:
 The feed implements memory optimization for mobile devices via `useMediaVisibility` hook:
 
 - **IntersectionObserver-based**: Single shared observer via `MediaObserverContext`
-- **LQIP placeholders**: Always visible as blurred background, used as "unloaded" state
+- **LQIP placeholders**: Always visible as pixelated background, used as "unloaded" state
 - **Images**: `<Image>` component unmounted when far off-screen, remounted when approaching
 - **Videos**: Paused when leaving viewport, source cleared when far off-screen
 - **Mobile vs Desktop thresholds**: Mobile uses 1 viewport preload / 1.5 viewport deload; Desktop uses 2 / 3 viewports
