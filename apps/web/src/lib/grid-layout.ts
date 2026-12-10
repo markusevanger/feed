@@ -81,7 +81,11 @@ const noise = (n: number) => {
  * Positions are % of the column width; the column gets aspect-ratio 100 / height (globals.css).
  * On mobile the same items just wander down one column: --ox is the horizontal position as 0..1.
  */
-export function organicLayout(items: Spannable[], seed: number): { height: number; styles: CSSProperties[] } {
+export function organicLayout(
+  items: Spannable[],
+  seed: number,
+  tagCount = 0,
+): { height: number; styles: CSSProperties[]; tags: CSSProperties[] } {
   const GAP = 2;
   const boxes = items.map((media, i) => {
     const ar =
@@ -135,8 +139,34 @@ export function organicLayout(items: Spannable[], seed: number): { height: numbe
   }
 
   const height = Math.max(...boxes.map((b) => b.y + b.h), 1);
+
+  // Tags (people's @handles) go in empty spots, spread down the post: search outwards from evenly
+  // spaced heights for a free spot. TAG_W/H is a generous guess at a small @handle, in % of width.
+  const TAG_W = 18, TAG_H = 3;
+  const taken = boxes.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h }));
+  const free = (x: number, y: number) =>
+    !taken.some((b) => x < b.x + b.w + 1 && b.x < x + TAG_W + 1 && y < b.y + b.h + 1 && b.y < y + TAG_H + 1);
+  const tags = Array.from({ length: tagCount }, (_, k) => {
+    const target = ((k + 0.5) / tagCount) * height;
+    let spot = { x: 0, y: Math.max(0, Math.min(target, height - TAG_H)) }; // fallback: overlap, but stay in the post
+    search: for (let step = 0; step < 60; step++) {
+      const y = target + (step % 2 ? 1 : -1) * Math.ceil(step / 2) * 1.5;
+      if (y < 0 || y + TAG_H > height) continue;
+      for (const fx of [noise(seed * 53 + k), 0, 1, 0.5, 0.25, 0.75]) {
+        const x = fx * (100 - TAG_W);
+        if (free(x, y)) {
+          spot = { x, y };
+          break search;
+        }
+      }
+    }
+    taken.push({ ...spot, w: TAG_W, h: TAG_H });
+    return { "--tl": `${spot.x}%`, "--tt": `${(spot.y / height) * 100}%` } as CSSProperties;
+  });
+
   return {
     height,
+    tags,
     styles: boxes.map((b) => ({
       "--ar": b.ar,
       "--ox": b.x / Math.max(1, 100 - b.w),

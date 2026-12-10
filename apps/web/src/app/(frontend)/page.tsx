@@ -14,7 +14,7 @@ import { isSameDay } from "date-fns";
 import Link from "next/link";
 import Script from "next/script";
 import type { Metadata } from "next";
-import type { Post, SelfHostedMedia } from "../../../sanity.types";
+import type { Person, Post, SelfHostedMedia } from "../../../sanity.types";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://feed.markusevanger.no";
 
@@ -55,8 +55,9 @@ export const revalidate = false; // Only revalidate when triggered
 // Extend types with _key from array items
 type PostMediaItem = { _key: string } & SelfHostedMedia;
 
-interface PostWithMedia extends Omit<Post, 'media'> {
+interface PostWithMedia extends Omit<Post, 'media' | 'people'> {
   media: PostMediaItem[] | null;
+  people: Pick<Person, '_id' | 'name' | 'instagram' | 'website'>[] | null;
 }
 
 function generateJsonLd(posts: PostWithMedia[]) {
@@ -151,6 +152,7 @@ const POST_QUERY = `*[_type == "post"] | order(_createdAt desc) {
   _rev,
   title,
   slug,
+  people[]->{ _id, name, instagram, website },
   media[]{
     _key,
     _type,
@@ -246,15 +248,32 @@ export default async function Page() {
                     }
                     // Seed from the post id, so publishing a new post doesn't reshuffle the others
                     const seed = [...post._id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1000, 0);
-                    const organic = organicLayout(media, seed);
+                    const people = (post.people ?? []).filter(Boolean);
+                    const organic = organicLayout(media, seed, people.length);
+                    // Mobile has no free spots: tag k sits in the column after media item tagAfter[k]
+                    const tagAfter = people.map((_, k) => Math.floor(((k + 0.5) * media.length) / people.length));
                     return (
                       <div
                         className="feed-media py-4"
                         style={{ "--oh": organic.height } as React.CSSProperties}
                       >
-                        {media.map((m, i) => (
-                          <FeedMedia key={m._key} media={m} style={organic.styles[i]} />
-                        ))}
+                        {media.map((m, i) => [
+                          <FeedMedia key={m._key} media={m} style={organic.styles[i]} />,
+                          ...people.map((person, k) =>
+                            tagAfter[k] === i ? (
+                              <a
+                                key={person._id}
+                                href={person.website ?? `https://www.instagram.com/${person.instagram}/`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="feed-tag font-mono text-xs text-muted-foreground hover:text-foreground transition-colors"
+                                style={organic.tags[k]}
+                              >
+                                {person.instagram ? `@${person.instagram}` : person.name}
+                              </a>
+                            ) : null
+                          ),
+                        ])}
                       </div>
                     );
                   })()}

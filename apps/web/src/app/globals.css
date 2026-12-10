@@ -163,7 +163,7 @@
 /* Feed layout, vars from organicLayout() in grid-layout.ts. Unlayered, so it beats Tailwind utilities.
    Mobile is too narrow for side by side: items wander down one column. Desktop: absolute positions,
    the column's height comes from its aspect ratio. */
-.feed-media > * {
+.feed-media > :not(.feed-tag) {
   --w: min(100%, calc(var(--ow) * 1.8));
   width: var(--w);
   aspect-ratio: var(--ar);
@@ -178,11 +178,28 @@
     margin-block: 2rem;
     aspect-ratio: 100 / var(--oh);
   }
-  .feed-media > * {
+  .feed-media > :not(.feed-tag) {
     position: absolute;
     margin: 0;
     left: var(--ol);
     top: var(--ot);
     width: var(--ow);
+  }
+}
+/* People tagged on the post: small @handles in free spots (desktop) or between items (mobile) */
+.feed-tag {
+  display: block;
+  width: fit-content;
+  margin-top: 1rem;
+}
+.feed-tag:nth-of-type(even) {
+  margin-left: auto;
+}
+@media (min-width: 1024px) {
+  .feed-tag {
+    position: absolute;
+    margin: 0;
+    left: var(--tl);
+    top: var(--tt);
   }
 }
