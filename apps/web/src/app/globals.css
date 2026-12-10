@@ -190,6 +190,7 @@
 .feed-tag {
   display: block;
   width: fit-content;
+  white-space: nowrap;
   margin-top: 1rem;
 }
 .feed-tag:nth-of-type(even) {

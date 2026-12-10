@@ -175,8 +175,9 @@ function extractGlobeLocations(posts: PostWithMedia[]) {
 
   // One marker per post: its first media with a location
   for (const post of posts) {
-    const media = post.media?.find((m) => m.location?.lat && m.location?.lon);
-    if (!media?.location?.lat || !media.location.lon) continue;
+    // != null, not truthiness: 0 is a real latitude/longitude
+    const media = post.media?.find((m) => m.location?.lat != null && m.location?.lon != null);
+    if (media?.location?.lat == null || media.location.lon == null) continue;
     locations.push({
       lat: media.location.lat,
       lon: media.location.lon,
@@ -248,8 +249,12 @@ export default async function Page() {
                     }
                     // Seed from the post id, so publishing a new post doesn't reshuffle the others
                     const seed = [...post._id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1000, 0);
-                    const people = (post.people ?? []).filter(Boolean);
-                    const organic = organicLayout(media, seed, people.length);
+                    const people = (post.people ?? []).filter(Boolean).map((person) => ({
+                      ...person,
+                      label: person.instagram ? `@${person.instagram}` : person.name,
+                      href: person.website ?? (person.instagram ? `https://www.instagram.com/${person.instagram}/` : null),
+                    }));
+                    const organic = organicLayout(media, seed, people.map((person) => person.label.length));
                     // Mobile has no free spots: tag k sits in the column after media item tagAfter[k]
                     const tagAfter = people.map((_, k) => Math.floor(((k + 0.5) * media.length) / people.length));
                     return (
@@ -260,18 +265,22 @@ export default async function Page() {
                         {media.map((m, i) => [
                           <FeedMedia key={m._key} media={m} style={organic.styles[i]} />,
                           ...people.map((person, k) =>
-                            tagAfter[k] === i ? (
+                            tagAfter[k] !== i ? null : person.href ? (
                               <a
                                 key={person._id}
-                                href={person.website ?? `https://www.instagram.com/${person.instagram}/`}
+                                href={person.href}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="feed-tag font-mono text-xs text-muted-foreground hover:text-foreground transition-colors"
                                 style={organic.tags[k]}
                               >
-                                {person.instagram ? `@${person.instagram}` : person.name}
+                                {person.label}
                               </a>
-                            ) : null
+                            ) : (
+                              <span key={person._id} className="feed-tag font-mono text-xs text-muted-foreground" style={organic.tags[k]}>
+                                {person.label}
+                              </span>
+                            )
                           ),
                         ])}
                       </div>

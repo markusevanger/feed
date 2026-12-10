@@ -11,7 +11,6 @@ export default function Header() {
   const [charIndex, setCharIndex] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
 
-
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;

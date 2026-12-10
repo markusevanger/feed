@@ -84,7 +84,8 @@ const noise = (n: number) => {
 export function organicLayout(
   items: Spannable[],
   seed: number,
-  tagCount = 0,
+  /** Character count of each tag label (people's @handles) to place in free spots */
+  tagLengths: number[] = [],
 ): { height: number; styles: CSSProperties[]; tags: CSSProperties[] } {
   const GAP = 2;
   const boxes = items.map((media, i) => {
@@ -141,20 +142,22 @@ export function organicLayout(
   const height = Math.max(...boxes.map((b) => b.y + b.h), 1);
 
   // Tags (people's @handles) go in empty spots, spread down the post: search outwards from evenly
-  // spaced heights for a free spot. TAG_W/H is a generous guess at a small @handle, in % of width.
-  const TAG_W = 18, TAG_H = 3;
+  // spaced heights for a free spot. Sizes in % of column width, sized for the narrowest desktop
+  // column (~640px): text-xs mono is ~7.2px a character, one line ~16px.
+  const TAG_H = 3;
   const taken = boxes.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h }));
-  const free = (x: number, y: number) =>
-    !taken.some((b) => x < b.x + b.w + 1 && b.x < x + TAG_W + 1 && y < b.y + b.h + 1 && b.y < y + TAG_H + 1);
-  const tags = Array.from({ length: tagCount }, (_, k) => {
-    const target = ((k + 0.5) / tagCount) * height;
+  const free = (x: number, y: number, w: number) =>
+    !taken.some((b) => x < b.x + b.w + 1 && b.x < x + w + 1 && y < b.y + b.h + 1 && b.y < y + TAG_H + 1);
+  const tags = tagLengths.map((length, k) => {
+    const TAG_W = Math.min(100, length * 1.15 + 1);
+    const target = ((k + 0.5) / tagLengths.length) * height;
     let spot = { x: 0, y: Math.max(0, Math.min(target, height - TAG_H)) }; // fallback: overlap, but stay in the post
     search: for (let step = 0; step < 60; step++) {
       const y = target + (step % 2 ? 1 : -1) * Math.ceil(step / 2) * 1.5;
       if (y < 0 || y + TAG_H > height) continue;
       for (const fx of [noise(seed * 53 + k), 0, 1, 0.5, 0.25, 0.75]) {
         const x = fx * (100 - TAG_W);
-        if (free(x, y)) {
+        if (free(x, y, TAG_W)) {
           spot = { x, y };
           break search;
         }
