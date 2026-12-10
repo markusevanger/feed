@@ -21,34 +21,12 @@ interface MediaWrapperProps {
   style?: React.CSSProperties;
 }
 
-const isHorizontal = (aspectRatio: number) => aspectRatio > 1;
-
-// Helper for Tailwind static analysis - explicit classes required
-const getSpanClass = (span: number) => {
-  switch (span) {
-    case 1: return "lg:col-span-1";
-    case 2: return "lg:col-span-2";
-    case 3: return "lg:col-span-3";
-    default: return "lg:col-span-1";
-  }
-};
-
-// Desktop: Fixed row height for grid alignment
-// Mobile: Use aspect ratio for natural sizing
-const ROW_HEIGHT_DESKTOP = "lg:h-[32rem]";
-
-// isolate: each item's z-indexed layers (LQIP, depixelate canvas, media) stay inside it, so items
-// that overlap in the float/organic layouts don't interleave while loading
-export function MediaWrapper({ children, createdAt, metadata, className, style, aspectRatio }: MediaWrapperProps & { aspectRatio?: number }) {
-  // Mobile: use aspect ratio for natural height, Desktop: fixed height for grid
-  const mobileAspectClass = aspectRatio
-    ? aspectRatio > 1
-      ? "aspect-video" // horizontal: 16:9
-      : "aspect-[3/4]" // vertical: 3:4 (shorter than 9:16 to avoid too tall)
-    : "aspect-video";
-
+// Size and position come from the organic layout's CSS vars (globals.css, .feed-media).
+// isolate: each item's z-indexed layers (LQIP, depixelate canvas, media) stay inside it, so
+// neighbours (and their shadows) don't interleave while loading
+export function MediaWrapper({ children, createdAt, metadata, className, style }: MediaWrapperProps) {
   return (
-    <div style={style} className={cn(`relative isolate w-full overflow-hidden rounded-lg`, mobileAspectClass, ROW_HEIGHT_DESKTOP, className)}>
+    <div style={style} className={cn("relative isolate overflow-hidden rounded-lg", className)}>
       {children}
       {metadata && metadata.mediaType === 'image' && (
         <MetadataDialog
@@ -62,25 +40,23 @@ export function MediaWrapper({ children, createdAt, metadata, className, style, 
 
 interface FeedMediaProps {
   media: SelfHostedMedia;
-  /** Override the column span (used by grid layout algorithm) */
-  colSpan?: 1 | 2 | 3;
-  /** Float layout CSS vars (floatVars in grid-layout.ts) */
+  /** Organic layout CSS vars (organicLayout in grid-layout.ts) */
   style?: React.CSSProperties;
 }
 
-export default function FeedMedia({ media, colSpan, style }: FeedMediaProps) {
+export default function FeedMedia({ media, style }: FeedMediaProps) {
   // Skip if no URL (media not yet uploaded)
   if (!media.url) return null;
 
   if (media.mediaType === 'image') {
-    return <FeedImage media={media} colSpan={colSpan} style={style} />;
+    return <FeedImage media={media} style={style} />;
   }
 
   // Video
-  return <FeedVideo media={media} colSpan={colSpan} style={style} />;
+  return <FeedVideo media={media} style={style} />;
 }
 
-function FeedImage({ media, colSpan, style }: FeedMediaProps) {
+function FeedImage({ media, style }: FeedMediaProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { shouldLoad: showImage } = useMediaVisibility(containerRef);
   const { canvasRef, revealed, start, reset } = useDepixelate();
@@ -93,22 +69,14 @@ function FeedImage({ media, colSpan, style }: FeedMediaProps) {
   const dateTimeOriginal = media.exif?.dateTime;
   const createdAt = dateTimeOriginal ? new Date(dateTimeOriginal) : undefined;
 
-  const horizontal = isHorizontal(media.aspectRatio || 1);
   const width = media.width || 800;
   const height = media.height || 600;
-
-  // Use provided colSpan or fall back to natural sizing
-  const spanClass = colSpan
-    ? getSpanClass(colSpan)
-    : horizontal ? "lg:col-span-2" : "lg:col-span-1";
 
   return (
     <MediaWrapper
       createdAt={createdAt}
       metadata={media}
-      className={spanClass}
       style={style}
-      aspectRatio={media.aspectRatio || 1}
     >
       <div ref={containerRef} className="relative w-full h-full">
         {/* LQIP placeholder - always visible as background, as hard pixels */}
@@ -175,25 +143,10 @@ function FeedImage({ media, colSpan, style }: FeedMediaProps) {
   );
 }
 
-function FeedVideo({ media, colSpan, style }: FeedMediaProps) {
+function FeedVideo({ media, style }: FeedMediaProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const horizontal = media.orientation === 'horizontal';
-
-  // Use provided colSpan or fall back to natural sizing
-  const spanClass = colSpan
-    ? getSpanClass(colSpan)
-    : horizontal ? "lg:col-span-2" : "lg:col-span-1";
-
-  // Mobile: use aspect ratio for natural height
-  const mobileAspectClass = horizontal ? "aspect-video" : "aspect-[3/4]";
-
   return (
-    <div style={style} className={cn(
-      "relative isolate w-full overflow-hidden rounded-lg",
-      mobileAspectClass,
-      ROW_HEIGHT_DESKTOP,
-      spanClass,
-    )}>
+    <div style={style} className="relative isolate overflow-hidden rounded-lg">
       <MediaLightbox
         type="video"
         src={media.url!}

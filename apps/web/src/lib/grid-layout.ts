@@ -69,22 +69,6 @@ export function packIntoRows<T extends Spannable = MediaItem>(items: T[], target
   return rows;
 }
 
-/**
- * Get the Tailwind class for a column span
- */
-export function getColSpanClass(span: number): string {
-  switch (span) {
-    case 1:
-      return "lg:col-span-1";
-    case 2:
-      return "lg:col-span-2";
-    case 3:
-      return "lg:col-span-3";
-    default:
-      return "lg:col-span-1";
-  }
-}
-
 /** Deterministic 0..1 noise, so server and client agree */
 const noise = (n: number) => {
   const x = Math.sin(n * 12.9898) * 43758.5453;
@@ -92,53 +76,10 @@ const noise = (n: number) => {
 };
 
 /**
- * CSS vars for the "float" layout (globals.css, [data-layout="float"]). Ignored by the grid layout.
- *
- * Items wander side to side with varied sizes, and each is pulled up as far as it can go without
- * hitting an earlier item it overlaps horizontally, so small pictures tuck in beside bigger ones.
- * All units are % of the column width: that's what CSS margin percentages resolve against.
- */
-export function floatLayout(items: Spannable[], seed: number): CSSProperties[] {
-  const placed: { l: number; r: number; t: number; b: number }[] = [];
-  let flow = 0; // block-flow position: bottom of the previous item
-  let lowest = 0;
-
-  const styles = items.map((media, i) => {
-    const ar =
-      media.mediaType === "image" ? media.aspectRatio || 1 : media.orientation === "horizontal" ? 16 / 9 : 9 / 16;
-    const n = seed * 101 + i;
-    const w = ar > 1 ? 40 + noise(n) * 38 : 26 + noise(n) * 22;
-    const x = Math.min(1, Math.max(0, (Math.sin(i * 1.3 + seed) + 1) / 2 + (noise(n + 7) - 0.5) * 0.3));
-    const l = (100 - w) * x;
-    const h = w / ar;
-    const gap = -3 + noise(n + 13) * 7; // slightly negative now and then: a little overlap
-
-    // Highest top clear of every earlier item that overlaps horizontally, never above the previous top
-    let t = placed.length ? placed[placed.length - 1].t : 0;
-    for (const p of placed) if (p.l < l + w && l < p.r) t = Math.max(t, p.b + gap);
-
-    const mt = i === 0 ? 0 : t - flow;
-    placed.push({ l, r: l + w, t, b: t + h });
-    flow = t + h;
-    lowest = Math.max(lowest, flow);
-
-    return {
-      "--ar": ar,
-      "--fw": `${w}%`,
-      "--fx": x,
-      "--fg": `${mt}%`,
-    } as CSSProperties;
-  });
-
-  // An earlier item can reach below the last one: pad so the next post doesn't run into it
-  if (styles.length) (styles[styles.length - 1] as Record<string, string>)["--fmb"] = `${lowest - flow}%`;
-  return styles;
-}
-
-/**
  * "Organic" layout: scatter the items along a meandering spine, then relax. Each step every item is
  * pulled up and towards the spine, and overlapping pairs are pushed apart, like bubbles settling.
  * Positions are % of the column width; the column gets aspect-ratio 100 / height (globals.css).
+ * On mobile the same items just wander down one column: --ox is the horizontal position as 0..1.
  */
 export function organicLayout(items: Spannable[], seed: number): { height: number; styles: CSSProperties[] } {
   const GAP = 2;
@@ -197,6 +138,8 @@ export function organicLayout(items: Spannable[], seed: number): { height: numbe
   return {
     height,
     styles: boxes.map((b) => ({
+      "--ar": b.ar,
+      "--ox": b.x / Math.max(1, 100 - b.w),
       "--ol": `${b.x}%`,
       "--ot": `${(b.y / height) * 100}%`,
       "--ow": `${b.w}%`,

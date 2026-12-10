@@ -36,16 +36,7 @@ export default function RootLayout({
 
 
   return (
-    // data-layout is set by the inline script before hydration
-    <html lang="en" className="dark" suppressHydrationWarning>
-      <head>
-        {/* Feed layout variant (Header toggle), applied before paint so there's no flash and #anchors land right */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{var l=localStorage.getItem("layout");if(l==="float"||l==="organic")document.documentElement.dataset.layout=l}catch(e){}`,
-          }}
-        />
-      </head>
+    <html lang="en" className="dark">
       <body className={`${arrayFont.variable} antialiased`}>
         {children}
         <BreakpointIndicator />
