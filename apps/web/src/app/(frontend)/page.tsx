@@ -30,10 +30,11 @@ export const metadata: Metadata = {
     locale: "no_NO",
     images: [
       {
-        url: `${SITE_URL}/feed-share.jpg`,
-        width: 1200,
-        height: 630,
-        type: "image/jpeg",
+        // Animated where the platform plays GIFs (Slack, Discord); others show the first frame
+        url: `${SITE_URL}/feed-share.gif`,
+        width: 600,
+        height: 315,
+        type: "image/gif",
         alt: "Feed - A curated feed of images and videos by Markus Evanger",
       },
     ],
