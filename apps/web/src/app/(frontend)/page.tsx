@@ -30,9 +30,10 @@ export const metadata: Metadata = {
     locale: "no_NO",
     images: [
       {
-        url: `${SITE_URL}/feed-social-media-thumbnails.png`,
-        width: 1637,
-        height: 834,
+        url: `${SITE_URL}/feed-share.jpg`,
+        width: 1200,
+        height: 630,
+        type: "image/jpeg",
         alt: "Feed - A curated feed of images and videos by Markus Evanger",
       },
     ],
@@ -41,7 +42,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Feed | Markus Evanger",
     description: "A curated feed of images and videos by Markus Evanger",
-    images: [`${SITE_URL}/feed-social-media-thumbnails.png`],
+    images: [`${SITE_URL}/feed-share.jpg`],
   },
   alternates: {
     canonical: SITE_URL,
