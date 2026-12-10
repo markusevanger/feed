@@ -171,20 +171,18 @@ const POST_QUERY = `*[_type == "post"] | order(_createdAt desc) {
 function extractGlobeLocations(posts: PostWithMedia[]) {
   const locations: { lat: number; lon: number; label: string; postSlug: string; postTitle: string; count: number }[] = [];
 
+  // One marker per post: its first media with a location
   for (const post of posts) {
-    if (!post.media) continue;
-    for (const media of post.media) {
-      if (media.location?.lat && media.location?.lon) {
-        locations.push({
-          lat: media.location.lat,
-          lon: media.location.lon,
-          label: post.title ?? "",
-          postSlug: post.slug?.current ?? "",
-          postTitle: post.title ?? "",
-          count: 1,
-        });
-      }
-    }
+    const media = post.media?.find((m) => m.location?.lat && m.location?.lon);
+    if (!media?.location?.lat || !media.location.lon) continue;
+    locations.push({
+      lat: media.location.lat,
+      lon: media.location.lon,
+      label: post.title ?? "",
+      postSlug: post.slug?.current ?? "",
+      postTitle: post.title ?? "",
+      count: 1,
+    });
   }
 
   return locations;
