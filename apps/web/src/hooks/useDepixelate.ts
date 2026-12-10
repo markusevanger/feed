@@ -68,17 +68,17 @@ export function useDepixelate() {
       const nh = video ? source.videoHeight : source.naturalHeight;
       if (!w || !h || !nw || !nh) return finish();
       const rowsFor = (cols: number) => Math.max(1, Math.round((cols * h) / w));
-      // Same crop as object-cover
+      // Same crop as object-cover, as fractions of the source. Only ratios: Chrome may report an
+      // image's naturalWidth density-corrected (e.g. half its pixels), so pixel coordinates can't be trusted.
       const scale = Math.max(w / nw, h / nh);
-      const sw = w / scale;
-      const sh = h / scale;
+      const fw = w / scale / nw;
+      const fh = h / scale / nh;
+      // The whole source downscaled so the cropped part ends up MAX_COLS wide
+      const bw = Math.ceil(MAX_COLS / fw);
+      const bh = Math.max(1, Math.round((bw * nh) / nw));
       try {
-        // Decode, crop and downscale off the main thread, once; frames then sample this small copy
-        bitmap = await createImageBitmap(source, (nw - sw) / 2, (nh - sh) / 2, sw, sh, {
-          resizeWidth: MAX_COLS,
-          resizeHeight: rowsFor(MAX_COLS),
-          resizeQuality: "high",
-        });
+        // Decode and downscale off the main thread, once; frames then crop and sample this small copy
+        bitmap = await createImageBitmap(source, { resizeWidth: bw, resizeHeight: bh, resizeQuality: "high" });
       } catch {
         return finish();
       }
@@ -95,7 +95,8 @@ export function useDepixelate() {
           canvas.width = cols; // resets the context, so quality is set after
           canvas.height = rowsFor(cols);
           ctx.imageSmoothingQuality = "high";
-          ctx.drawImage(bitmap!, 0, 0, canvas.width, canvas.height);
+          const b = bitmap!;
+          ctx.drawImage(b, ((1 - fw) / 2) * b.width, ((1 - fh) / 2) * b.height, fw * b.width, fh * b.height, 0, 0, canvas.width, canvas.height);
         }
         if (t < 1) raf = requestAnimationFrame(frame);
         else finish();
