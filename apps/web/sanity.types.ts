@@ -70,6 +70,24 @@ export type SelfHostedImage = {
   };
 };
 
+export type Person = {
+  _id: string;
+  _type: "person";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  name: string;
+  instagram?: string;
+  website?: string;
+};
+
+export type PersonReference = {
+  _ref: string;
+  _type: "reference";
+  _weak?: boolean;
+  [internalGroqTypeReferenceTo]?: "person";
+};
+
 export type Post = {
   _id: string;
   _type: "post";
@@ -78,6 +96,11 @@ export type Post = {
   _rev: string;
   title: string;
   slug: Slug;
+  people?: Array<
+    {
+      _key: string;
+    } & PersonReference
+  >;
   media?: Array<
     {
       _key: string;
@@ -300,6 +323,8 @@ export type AllSanitySchemaTypes =
   | SelfHostedMedia
   | SelfHostedVideo
   | SelfHostedImage
+  | Person
+  | PersonReference
   | Post
   | Slug
   | Frontpage

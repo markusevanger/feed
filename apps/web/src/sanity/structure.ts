@@ -16,8 +16,9 @@ export const structure: StructureResolver = (S) =>
         ),
       S.divider(),
       S.documentTypeListItem('post').title('Posts'),
+      S.documentTypeListItem('person').title('People'),
       S.divider(),
       ...S.documentTypeListItems().filter(
-        (item) => item.getId() && !['post', 'frontpage'].includes(item.getId()!),
+        (item) => item.getId() && !['post', 'person', 'frontpage'].includes(item.getId()!),
       ),
     ])

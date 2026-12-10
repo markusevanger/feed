@@ -24,6 +24,14 @@ export const postType = defineType({
       },
     }),
     defineField({
+      name: 'people',
+      title: 'People',
+      description: 'Who is in this post',
+      type: 'array',
+      of: [defineArrayMember({ type: 'reference', to: [{ type: 'person' }] })],
+      validation: (Rule) => Rule.unique(),
+    }),
+    defineField({
       name: 'media',
       title: 'Media',
       type: 'array',
