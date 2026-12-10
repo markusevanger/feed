@@ -67,8 +67,14 @@ export function MediaObserverProvider({ children }: MediaObserverProviderProps) 
     };
   }, []);
 
-  // Pending updates to batch process during idle time
-  const pendingUpdatesRef = useRef<Map<Element, { entry: IntersectionObserverEntry; zone: 'visible' | 'nearby' }>>(new Map());
+  // Pending updates to batch process during idle time: one per zone, so a 'visible' update can't
+  // swallow the 'nearby' one (that left on-screen-at-load items unloading as soon as they left view)
+  const pendingUpdatesRef = useRef<Map<Element, Partial<Record<'visible' | 'nearby', IntersectionObserverEntry>>>>(new Map());
+  const queue = useCallback((entry: IntersectionObserverEntry, zone: 'visible' | 'nearby') => {
+    const pending = pendingUpdatesRef.current.get(entry.target) ?? {};
+    pending[zone] = entry;
+    pendingUpdatesRef.current.set(entry.target, pending);
+  }, []);
   const idleCallbackRef = useRef<number | ReturnType<typeof setTimeout>>(0);
 
   // Process batched updates during idle time to avoid scroll jank
@@ -77,11 +83,11 @@ export function MediaObserverProvider({ children }: MediaObserverProviderProps) 
     if (updates.size === 0) return;
 
     // Process all pending updates in a single batch
-    updates.forEach(({ entry, zone }, element) => {
+    updates.forEach((pending, element) => {
       const callback = callbacksRef.current.get(element);
-      if (callback) {
-        callback(entry, zone);
-      }
+      if (!callback) return;
+      if (pending.nearby) callback(pending.nearby, 'nearby');
+      if (pending.visible) callback(pending.visible, 'visible');
     });
     updates.clear();
   }, []);
@@ -102,17 +108,8 @@ export function MediaObserverProvider({ children }: MediaObserverProviderProps) 
     // Observer for direct visibility
     visibleObserverRef.current = new IntersectionObserver(
       (entries) => {
-        entries.forEach((entry) => {
-          // Batch the update instead of processing immediately
-          const existing = pendingUpdatesRef.current.get(entry.target);
-          // Visible zone takes priority, so only update if not already set to visible
-          if (!existing || existing.zone !== 'visible') {
-            pendingUpdatesRef.current.set(entry.target, { entry, zone: 'visible' });
-          } else {
-            // Update the entry but keep the zone
-            pendingUpdatesRef.current.set(entry.target, { entry, zone: 'visible' });
-          }
-        });
+        // Batch the update instead of processing immediately
+        entries.forEach((entry) => queue(entry, 'visible'));
         scheduleFlush();
       },
       {
@@ -124,13 +121,7 @@ export function MediaObserverProvider({ children }: MediaObserverProviderProps) 
     // Observer for nearby zone (preloading)
     nearbyObserverRef.current = new IntersectionObserver(
       (entries) => {
-        entries.forEach((entry) => {
-          // Only set nearby if there's no pending visible update
-          const existing = pendingUpdatesRef.current.get(entry.target);
-          if (!existing || existing.zone !== 'visible') {
-            pendingUpdatesRef.current.set(entry.target, { entry, zone: 'nearby' });
-          }
-        });
+        entries.forEach((entry) => queue(entry, 'nearby'));
         scheduleFlush();
       },
       {
@@ -152,7 +143,7 @@ export function MediaObserverProvider({ children }: MediaObserverProviderProps) 
         cancelIdleCallbackPolyfill(idleCallbackRef.current as number);
       }
     };
-  }, [isMobile, scheduleFlush]);
+  }, [isMobile, scheduleFlush, queue]);
 
   const observe = useCallback((element: Element, callback: IntersectionCallback) => {
     callbacksRef.current.set(element, callback);
