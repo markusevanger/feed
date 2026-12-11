@@ -20,11 +20,11 @@ export default function MetadataDialog({ media, createdAt }: MetadataDialogProps
   return (
     <div
       className={cn(
-        "absolute z-10 font-mono text-xs whitespace-nowrap cursor-pointer transition-all duration-200 ease-out",
+        "absolute z-10 font-mono text-xs cursor-pointer transition-all duration-200 ease-out",
         "bg-secondary text-secondary-foreground",
         expanded
           ? "bottom-2 left-4 right-4 px-4 py-3 rounded-lg"
-          : "bottom-2 left-4 px-2.5 py-0.5 rounded-md opacity-75 hover:opacity-100"
+          : "bottom-2 left-4 px-2.5 py-0.5 rounded-md opacity-75 hover:opacity-100 whitespace-nowrap"
       )}
       onClick={() => setExpanded(!expanded)}
     >
@@ -53,7 +53,8 @@ export default function MetadataDialog({ media, createdAt }: MetadataDialogProps
         <div className="mt-2 space-y-1 text-secondary-foreground/90">
           <div className="flex items-center">
             <MapPin size={12} className="mr-1.5 shrink-0" />
-            <span>{location ? `${location.lat}, ${location.lon}` : 'No location'}</span>
+            {/* 4 decimals is ~10 m, plenty for "where was this" */}
+            <span>{location?.lat != null && location.lon != null ? `${location.lat.toFixed(4)}, ${location.lon.toFixed(4)}` : 'No location'}</span>
           </div>
           <div className="flex items-center">
             <Camera size={12} className="mr-1.5 shrink-0" />
