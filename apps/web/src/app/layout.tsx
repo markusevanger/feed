@@ -42,9 +42,11 @@ export default function RootLayout({
         {children}
         <BreakpointIndicator />
         <DevPerformanceMonitor />
-        {/* Spin the favicon globe; the static icon.png stays for browsers that ignore changes (Safari) */}
+        {/* Spin the favicon globe on the site (not the Studio). Browsers that ignore favicon changes
+            (Safari) keep the static icon.png / favicon.ico. Updates every icon link each tick, so it
+            survives Next re-rendering the metadata links. */}
         <Script id="favicon-spin" strategy="afterInteractive">{`
-          if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          if (!location.pathname.startsWith('/studio') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             const frames = ['🌍', '🌎', '🌏'].map((e) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">' + e + '</text></svg>'));
             let i = 0;
             setInterval(() => {
