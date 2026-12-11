@@ -3,6 +3,7 @@
 
 
 import localFont from 'next/font/local'
+import Script from 'next/script'
 import { BreakpointIndicator } from "@/components/BreakpointIndicator";
 import { DevPerformanceMonitor } from "@/components/DevPerformanceMonitor";
 import "./globals.css";
@@ -41,6 +42,17 @@ export default function RootLayout({
         {children}
         <BreakpointIndicator />
         <DevPerformanceMonitor />
+        {/* Spin the favicon globe; the static icon.png stays for browsers that ignore changes (Safari) */}
+        <Script id="favicon-spin" strategy="afterInteractive">{`
+          if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const frames = ['🌍', '🌎', '🌏'].map((e) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">' + e + '</text></svg>'));
+            let i = 0;
+            setInterval(() => {
+              i = (i + 1) % frames.length;
+              document.querySelectorAll('link[rel="icon"]').forEach((l) => { l.type = 'image/svg+xml'; l.href = frames[i]; });
+            }, 700);
+          }
+        `}</Script>
       </body>
     </html>
   );
