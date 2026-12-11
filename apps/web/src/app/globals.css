@@ -171,6 +171,12 @@
   margin-top: 1rem;
   box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.5);
 }
+/* Phones: too narrow to wander, every item takes the full width */
+@media (max-width: 639px) {
+  .feed-media > :not(.feed-tag) {
+    --w: 100%;
+  }
+}
 @media (min-width: 1024px) {
   .feed-media {
     position: relative;

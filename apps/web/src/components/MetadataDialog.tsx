@@ -20,7 +20,7 @@ export default function MetadataDialog({ media, createdAt }: MetadataDialogProps
   return (
     <div
       className={cn(
-        "absolute z-10 font-mono text-xs cursor-pointer transition-all duration-200 ease-out",
+        "absolute z-10 font-mono text-xs whitespace-nowrap cursor-pointer transition-all duration-200 ease-out",
         "bg-secondary text-secondary-foreground",
         expanded
           ? "bottom-2 left-4 right-4 px-4 py-3 rounded-lg"
@@ -31,7 +31,8 @@ export default function MetadataDialog({ media, createdAt }: MetadataDialogProps
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center">
           <Clock size={12} className="mr-1.5 shrink-0" />
-          {createdAt.toLocaleDateString("no")} at {createdAt.toLocaleTimeString('no')}
+          {createdAt.toLocaleDateString("no")}
+          {expanded && ` at ${createdAt.toLocaleTimeString("no")}`}
           {!expanded && <ChevronUp size={14} className="ml-1.5" />}
         </span>
         {expanded && (
