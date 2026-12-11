@@ -7,9 +7,11 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs/promises';
 import { statfs } from 'fs/promises';
-import { createHash } from 'crypto';
+import { createReadStream } from 'fs';
+import { createHash, timingSafeEqual } from 'crypto';
+import { pipeline } from 'stream/promises';
 import { nanoid } from 'nanoid';
-import { fileTypeFromBuffer } from 'file-type';
+import { fileTypeFromFile } from 'file-type';
 import sharp from 'sharp';
 import { extractImageMetadata, extractVideoMetadata, extractVideoThumbnail } from './metadata.js';
 import {
@@ -35,15 +37,14 @@ const MIN_FREE_SPACE_MB = parseInt(process.env.MIN_FREE_SPACE_MB || '500', 10);
 // Server instance for graceful shutdown
 let server: ReturnType<typeof app.listen>;
 
-// Allowed MIME types
+// Allowed MIME types. No HEIC: sharp's prebuilt libvips can't decode it and most browsers can't
+// show it (the iOS Shortcut converts HEIC to JPEG before upload).
 const ALLOWED_IMAGE_TYPES = new Set([
   'image/jpeg',
   'image/png',
   'image/webp',
   'image/gif',
   'image/avif',
-  'image/heic',
-  'image/heif',
 ]);
 
 const ALLOWED_VIDEO_TYPES = new Set([
@@ -51,8 +52,26 @@ const ALLOWED_VIDEO_TYPES = new Set([
   'video/quicktime',
   'video/webm',
   'video/x-msvideo',
+  'video/vnd.avi', // what file-type reports for .avi
   'video/x-matroska',
+  'video/matroska', // what file-type reports for .mkv
 ]);
+
+const VIDEO_MIME_BY_EXT: Record<string, string> = {
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm',
+  '.avi': 'video/x-msvideo',
+  '.mkv': 'video/x-matroska',
+};
+
+/** Mime type of a stored video, from its extension (a .mov may have been rewrapped as .mp4) */
+function videoMimeType(filename: string): string {
+  return VIDEO_MIME_BY_EXT[path.extname(filename).toLowerCase()] || 'video/mp4';
+}
+
+// Uploads stream to disk here (same volume as the media, so a rename moves them for free)
+const INCOMING_DIR = path.join(UPLOAD_DIR, '.incoming');
 
 // Ensure upload directories exist
 async function ensureDirectories() {
@@ -60,6 +79,9 @@ async function ensureDirectories() {
   await fs.mkdir(path.join(UPLOAD_DIR, 'videos'), { recursive: true });
   await fs.mkdir(path.join(UPLOAD_DIR, 'thumbnails'), { recursive: true });
   await fs.mkdir(path.join(UPLOAD_DIR, '.thumb-cache'), { recursive: true });
+  // Anything left here is from uploads cut short by a restart
+  await fs.rm(INCOMING_DIR, { recursive: true, force: true });
+  await fs.mkdir(INCOMING_DIR, { recursive: true });
 }
 
 // Hash index for duplicate detection
@@ -75,21 +97,38 @@ let hashIndex: Map<string, HashEntry> = new Map();
 
 // Load hash index from disk
 async function loadHashIndex(): Promise<void> {
+  let data: string;
   try {
-    const data = await fs.readFile(HASH_INDEX_FILE, 'utf-8');
+    data = await fs.readFile(HASH_INDEX_FILE, 'utf-8');
+  } catch {
+    // Index doesn't exist yet, start fresh
+    hashIndex = new Map();
+    return;
+  }
+  try {
     const entries: HashEntry[] = JSON.parse(data);
     hashIndex = new Map(entries.map((e) => [e.hash, e]));
     console.log(`Loaded ${hashIndex.size} entries from hash index`);
-  } catch {
-    // Index doesn't exist yet, start fresh
+  } catch (error) {
+    // Keep the broken file for inspection instead of silently overwriting it
+    const backup = `${HASH_INDEX_FILE}.corrupt-${Date.now()}`;
+    await fs.rename(HASH_INDEX_FILE, backup).catch(() => {});
+    console.error(`Hash index unreadable, moved to ${backup}; duplicate detection starts empty`, error);
     hashIndex = new Map();
   }
 }
 
-// Save hash index to disk
-async function saveHashIndex(): Promise<void> {
-  const entries = Array.from(hashIndex.values());
-  await fs.writeFile(HASH_INDEX_FILE, JSON.stringify(entries, null, 2));
+// Save hash index to disk: one save at a time, written to a temp file and renamed into place,
+// so concurrent uploads or a crash mid-write can't leave half a file
+let saveQueue: Promise<void> = Promise.resolve();
+function saveHashIndex(): Promise<void> {
+  const write = async () => {
+    const tmp = `${HASH_INDEX_FILE}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(Array.from(hashIndex.values()), null, 2));
+    await fs.rename(tmp, HASH_INDEX_FILE);
+  };
+  saveQueue = saveQueue.then(write, write);
+  return saveQueue;
 }
 
 // Add entry to hash index
@@ -109,9 +148,11 @@ async function removeFromHashIndex(filename: string): Promise<void> {
   await saveHashIndex();
 }
 
-// Calculate SHA-256 hash of buffer
-function calculateHash(buffer: Buffer): string {
-  return createHash('sha256').update(buffer).digest('hex');
+// SHA-256 of a file, streamed so large videos never sit in memory
+async function hashFile(filePath: string): Promise<string> {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(filePath), hash);
+  return hash.digest('hex');
 }
 
 // Check if file is a duplicate
@@ -142,11 +183,30 @@ async function getDiskSpace(): Promise<{
   }
 }
 
+// Space promised to uploads still processing, so parallel uploads don't all pass the same check
+let reservedBytes = 0;
+
 // Check if there's enough disk space
 async function hasEnoughSpace(requiredBytes: number): Promise<boolean> {
   const { free } = await getDiskSpace();
   const minFreeBytes = MIN_FREE_SPACE_MB * 1024 * 1024;
-  return free - requiredBytes > minFreeBytes;
+  return free - reservedBytes - requiredBytes > minFreeBytes;
+}
+
+// Video processing runs at most this many ffmpeg jobs at once; a 20-video phone share queues
+// instead of starting 20 encodes. ponytail: in-process queue, fine for one server instance.
+const MAX_VIDEO_JOBS = 2;
+let videoJobs = 0;
+const videoWaiters: Array<() => void> = [];
+async function withVideoSlot<T>(job: () => Promise<T>): Promise<T> {
+  if (videoJobs >= MAX_VIDEO_JOBS) await new Promise<void>((resolve) => videoWaiters.push(resolve));
+  videoJobs++;
+  try {
+    return await job();
+  } finally {
+    videoJobs--;
+    videoWaiters.shift()?.();
+  }
 }
 
 // Get directory size recursively
@@ -211,9 +271,12 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Multer configuration for memory storage (we process before saving)
+// Multer streams uploads to disk: memory storage held up to 500MB per file in RAM
 const upload = multer({
-  storage: multer.memoryStorage(),
+  storage: multer.diskStorage({
+    destination: INCOMING_DIR,
+    filename: (_req, _file, cb) => cb(null, nanoid(16)),
+  }),
   limits: {
     fileSize: 500 * 1024 * 1024, // 500MB max
   },
@@ -244,8 +307,9 @@ function authenticate(
     return res.status(401).json({ error: 'Missing authorization header' });
   }
 
-  const token = authHeader.slice(7);
-  if (token !== API_KEY) {
+  const token = Buffer.from(authHeader.slice(7));
+  const key = Buffer.from(API_KEY);
+  if (token.length !== key.length || !timingSafeEqual(token, key)) {
     return res.status(403).json({ error: 'Invalid API key' });
   }
 
@@ -269,13 +333,13 @@ app.get('/stats', authenticate, apiLimiter, async (_req, res) => {
     let videoCount = 0;
     try {
       const imageFiles = await fs.readdir(path.join(UPLOAD_DIR, 'images'));
-      imageCount = imageFiles.length;
+      imageCount = imageFiles.filter((f) => !f.includes('_temp')).length;
     } catch {
       /* empty */
     }
     try {
       const videoFiles = await fs.readdir(path.join(UPLOAD_DIR, 'videos'));
-      videoCount = videoFiles.length;
+      videoCount = videoFiles.filter((f) => !f.includes('_temp')).length;
     } catch {
       /* empty */
     }
@@ -326,24 +390,35 @@ app.post(
   uploadLimiter,
   upload.single('file'),
   async (req, res) => {
+    // Where the upload currently sits; removed in finally unless it was moved into place
+    const incomingPath = req.file?.path;
+    let reserved = 0;
     try {
-      if (!req.file) {
+      if (!req.file || !incomingPath) {
         return res.status(400).json({ error: 'No file provided' });
       }
 
-      const { buffer, originalname, mimetype: clientMimeType, size } = req.file;
+      const { originalname, size } = req.file;
 
-      // Validate file type from actual content (not client-provided mime type)
-      const detectedType = await fileTypeFromBuffer(buffer);
-      const actualMimeType = detectedType?.mime || clientMimeType;
+      // File type from the actual content only. The client's mime type and filename are never
+      // used: the extension below comes from the detected type, so no client text reaches a path.
+      const detectedType = await fileTypeFromFile(incomingPath);
+      const actualMimeType = detectedType?.mime;
 
-      const isImage = ALLOWED_IMAGE_TYPES.has(actualMimeType);
-      const isVideo = ALLOWED_VIDEO_TYPES.has(actualMimeType);
+      if (actualMimeType === 'image/heic' || actualMimeType === 'image/heif') {
+        return res.status(415).json({
+          error: 'HEIC is not supported, upload JPEG instead',
+          detected: actualMimeType,
+        });
+      }
 
-      if (!isImage && !isVideo) {
+      const isImage = !!actualMimeType && ALLOWED_IMAGE_TYPES.has(actualMimeType);
+      const isVideo = !!actualMimeType && ALLOWED_VIDEO_TYPES.has(actualMimeType);
+
+      if (!detectedType || !actualMimeType || (!isImage && !isVideo)) {
         return res.status(400).json({
           error: 'Unsupported file type',
-          detected: actualMimeType,
+          detected: actualMimeType ?? 'unknown',
           allowed: {
             images: Array.from(ALLOWED_IMAGE_TYPES),
             videos: Array.from(ALLOWED_VIDEO_TYPES),
@@ -352,7 +427,7 @@ app.post(
       }
 
       // Check for duplicate using content hash
-      const contentHash = calculateHash(buffer);
+      const contentHash = await hashFile(incomingPath);
       const existingFile = findDuplicate(contentHash);
 
       if (existingFile) {
@@ -362,6 +437,9 @@ app.post(
         // Re-extract metadata for the response (lightweight for images)
         const subdir = existingFile.type === 'image' ? 'images' : 'videos';
         const filePath = path.join(UPLOAD_DIR, subdir, existingFile.filename);
+        // The stored file's type, not this upload's: a .mov upload is stored as .mp4
+        const storedMimeType =
+          existingFile.type === 'video' ? videoMimeType(existingFile.filename) : actualMimeType;
 
         let metadata: Record<string, unknown> = { type: existingFile.type };
         try {
@@ -370,7 +448,7 @@ app.post(
             const imageMetadata = await extractImageMetadata(fileBuffer);
             metadata = { ...imageMetadata, type: 'image' };
           } else {
-            const videoMetadata = await extractVideoMetadata(filePath, actualMimeType);
+            const videoMetadata = await extractVideoMetadata(filePath, storedMimeType);
             // Extract thumbnail for duplicate video
             const thumbnailDir = path.join(UPLOAD_DIR, 'thumbnails');
             const thumbnailResult = await extractVideoThumbnail(filePath, thumbnailDir, PUBLIC_URL);
@@ -393,25 +471,24 @@ app.post(
           id: path.basename(existingFile.filename, path.extname(existingFile.filename)),
           url: existingFile.url,
           originalFilename: originalname,
-          mimeType: actualMimeType,
-          size,
           ...metadata,
+          mimeType: storedMimeType,
+          size,
         });
       }
 
-      // Check disk space before proceeding (videos need extra space for transcoding)
-      const spaceMultiplier = isVideo ? 2.5 : 1;
-      if (!(await hasEnoughSpace(size * spaceMultiplier))) {
+      // The upload already sits on this disk; videos need room for a transcoded copy on top
+      const extraSpace = isVideo ? size * 1.5 : 0;
+      if (!(await hasEnoughSpace(extraSpace))) {
         return res.status(507).json({
           error: 'Insufficient storage space',
           message: `Server requires at least ${MIN_FREE_SPACE_MB}MB free space`,
         });
       }
+      reserved = extraSpace;
+      reservedBytes += reserved;
 
-      // Generate unique filename with correct extension
-      const ext = detectedType?.ext
-        ? `.${detectedType.ext}`
-        : path.extname(originalname).toLowerCase();
+      const ext = `.${detectedType.ext}`;
       const id = nanoid(12);
       const subdir = isImage ? 'images' : 'videos';
 
@@ -420,78 +497,68 @@ app.post(
       let finalMimeType: string = actualMimeType;
 
       if (isImage) {
-        // Images: extract metadata from buffer, then save
-        const imageMetadata = await extractImageMetadata(buffer);
+        // Images: extract metadata, then move the untouched original into place
+        const imageMetadata = await extractImageMetadata(await fs.readFile(incomingPath));
         metadata = {
           ...imageMetadata,
           type: 'image',
         };
         finalFilename = `${id}${ext}`;
-        const filePath = path.join(UPLOAD_DIR, subdir, finalFilename);
-        await fs.writeFile(filePath, buffer);
+        await fs.rename(incomingPath, path.join(UPLOAD_DIR, subdir, finalFilename));
       } else {
-        // Videos: save to temp, analyze, transcode if needed
+        // Videos: move to temp, analyze, transcode if needed (queued, see MAX_VIDEO_JOBS)
         const tempFilename = `${id}_temp${ext}`;
         const tempPath = path.join(UPLOAD_DIR, 'videos', tempFilename);
-        await fs.writeFile(tempPath, buffer);
+        await fs.rename(incomingPath, tempPath);
 
         try {
-          // Analyze codecs to determine if transcoding is needed
-          const codecInfo = await analyzeVideoCodecs(tempPath);
-          console.log(`Video codec info for ${originalname}:`, codecInfo);
+          ({ metadata, finalFilename, finalMimeType } = await withVideoSlot(async () => {
+            // Analyze codecs to determine if transcoding is needed
+            const codecInfo = await analyzeVideoCodecs(tempPath);
+            console.log(`Video codec info for ${originalname}:`, codecInfo);
 
-          if (needsTranscoding(codecInfo)) {
-            // Transcode to MP4/H.264
-            console.log(`Transcoding ${originalname} to MP4/H.264...`);
-            finalFilename = `${id}.mp4`;
-            const finalPath = path.join(UPLOAD_DIR, 'videos', finalFilename);
+            let filename: string;
+            let mimeType = actualMimeType;
+            let transcoded = false;
+            if (needsTranscoding(codecInfo)) {
+              // Transcode to MP4/H.264
+              console.log(`Transcoding ${originalname} to MP4/H.264...`);
+              filename = `${id}.mp4`;
+              const transcodeResult = await transcodeVideo(
+                tempPath,
+                path.join(UPLOAD_DIR, 'videos', filename),
+                codecInfo.canRemux
+              );
+              console.log(`Transcoding complete: ${transcodeResult.transcoded}`);
+              mimeType = 'video/mp4';
+              transcoded = true;
+            } else {
+              // No transcoding needed, rename temp to final
+              console.log(`No transcoding needed for ${originalname}`);
+              filename = `${id}${ext}`;
+              await fs.rename(tempPath, path.join(UPLOAD_DIR, 'videos', filename));
+            }
 
-            const transcodeResult = await transcodeVideo(tempPath, finalPath, codecInfo.canRemux);
-            console.log(`Transcoding complete: ${transcodeResult.transcoded}`);
-
-            finalMimeType = 'video/mp4';
-
-            // Extract metadata from transcoded file
-            const videoMetadata = await extractVideoMetadata(finalPath, finalMimeType);
-
-            // Extract thumbnail
+            const finalPath = path.join(UPLOAD_DIR, 'videos', filename);
+            const videoMetadata = await extractVideoMetadata(finalPath, mimeType);
             const thumbnailDir = path.join(UPLOAD_DIR, 'thumbnails');
             const thumbnailResult = await extractVideoThumbnail(finalPath, thumbnailDir, PUBLIC_URL);
 
-            metadata = {
-              ...videoMetadata,
-              type: 'video',
-              transcoded: true,
-              originalMimeType: actualMimeType,
-              ...(thumbnailResult && {
-                thumbnailUrl: thumbnailResult.thumbnailUrl,
-                lqip: thumbnailResult.lqip,
-              }),
+            return {
+              finalFilename: filename,
+              finalMimeType: mimeType,
+              metadata: {
+                ...videoMetadata,
+                type: 'video',
+                transcoded,
+                ...(transcoded && { originalMimeType: actualMimeType }),
+                ...(thumbnailResult && {
+                  thumbnailUrl: thumbnailResult.thumbnailUrl,
+                  lqip: thumbnailResult.lqip,
+                }),
+              } as Record<string, unknown>,
             };
-          } else {
-            // No transcoding needed, rename temp to final
-            console.log(`No transcoding needed for ${originalname}`);
-            finalFilename = `${id}${ext}`;
-            const finalPath = path.join(UPLOAD_DIR, 'videos', finalFilename);
-            await fs.rename(tempPath, finalPath);
-
-            // Extract metadata from final file
-            const videoMetadata = await extractVideoMetadata(finalPath, actualMimeType);
-
-            // Extract thumbnail
-            const thumbnailDir = path.join(UPLOAD_DIR, 'thumbnails');
-            const thumbnailResult = await extractVideoThumbnail(finalPath, thumbnailDir, PUBLIC_URL);
-
-            metadata = {
-              ...videoMetadata,
-              type: 'video',
-              transcoded: false,
-              ...(thumbnailResult && {
-                thumbnailUrl: thumbnailResult.thumbnailUrl,
-                lqip: thumbnailResult.lqip,
-              }),
-            };
-          }
+          }));
         } catch (transcodeError) {
           // Clean up temp file on error
           await fs.unlink(tempPath).catch(() => {});
@@ -525,6 +592,9 @@ app.post(
         error: 'Upload failed',
         message: error instanceof Error ? error.message : 'Unknown error',
       });
+    } finally {
+      reservedBytes -= reserved;
+      if (incomingPath) await fs.rm(incomingPath, { force: true });
     }
   }
 );
@@ -573,16 +643,7 @@ app.post('/metadata', authenticate, apiLimiter, async (req, res) => {
         ...imageMetadata,
       });
     } else if (type === 'video') {
-      // Detect mime type from file extension
-      const ext = path.extname(filename).toLowerCase();
-      const mimeTypes: Record<string, string> = {
-        '.mp4': 'video/mp4',
-        '.mov': 'video/quicktime',
-        '.webm': 'video/webm',
-        '.avi': 'video/x-msvideo',
-        '.mkv': 'video/x-matroska',
-      };
-      const mimeType = mimeTypes[ext] || 'video/mp4';
+      const mimeType = videoMimeType(filename);
 
       const videoMetadata = await extractVideoMetadata(filePath, mimeType);
 
@@ -638,6 +699,7 @@ app.get('/list', authenticate, apiLimiter, async (_req, res) => {
     try {
       const imageFiles = await fs.readdir(imageDir);
       for (const filename of imageFiles) {
+        if (filename.includes('_temp')) continue; // still processing
         const filePath = path.join(imageDir, filename);
         const stat = await fs.stat(filePath);
         const id = path.basename(filename, path.extname(filename));
@@ -659,6 +721,7 @@ app.get('/list', authenticate, apiLimiter, async (_req, res) => {
     try {
       const videoFiles = await fs.readdir(videoDir);
       for (const filename of videoFiles) {
+        if (filename.includes('_temp')) continue; // still being transcoded, not deletable media
         const filePath = path.join(videoDir, filename);
         const stat = await fs.stat(filePath);
         const id = path.basename(filename, path.extname(filename));
@@ -713,6 +776,20 @@ app.delete(
 
       // Remove from hash index
       await removeFromHashIndex(sanitizedFilename);
+
+      // Derived files: a video's poster frame, an image's resized /thumb copies
+      if (type === 'videos') {
+        const poster = `${path.parse(sanitizedFilename).name}.jpg`;
+        await fs.rm(path.join(UPLOAD_DIR, 'thumbnails', poster), { force: true });
+      } else {
+        const cacheDir = path.join(UPLOAD_DIR, '.thumb-cache');
+        const cached = await fs.readdir(cacheDir).catch(() => [] as string[]);
+        await Promise.all(
+          cached
+            .filter((f) => f.startsWith(`images_${sanitizedFilename}_w`))
+            .map((f) => fs.rm(path.join(cacheDir, f), { force: true }))
+        );
+      }
 
       res.json({ success: true, deleted: filename });
     } catch (error) {

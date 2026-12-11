@@ -1,13 +1,9 @@
 import sharp from 'sharp';
 import exifReader from 'exif-reader';
-import { exec } from 'child_process';
-import { promisify } from 'util';
 import fs from 'fs/promises';
 import path from 'path';
-import { nanoid } from 'nanoid';
 import type { ImageMetadata, VideoMetadata } from '@feed/shared';
-
-const execAsync = promisify(exec);
+import { execFileAsync, probe } from './transcode.js';
 
 // Re-export types for backwards compatibility
 export type { ImageMetadata, VideoMetadata } from '@feed/shared';
@@ -179,18 +175,22 @@ export async function extractVideoMetadata(
 
   try {
     // Use ffprobe to extract video metadata
-    const { stdout } = await execAsync(
-      `ffprobe -v quiet -print_format json -show_format -show_streams "${filePath}"`
-    );
-
-    const probe = JSON.parse(stdout);
-    const videoStream = probe.streams?.find(
+    const info = await probe(filePath);
+    const videoStream = info.streams?.find(
       (s: { codec_type: string }) => s.codec_type === 'video'
     );
 
     if (videoStream) {
-      result.width = videoStream.width;
-      result.height = videoStream.height;
+      // Phones store portrait video as landscape frames plus a rotation flag that players apply,
+      // so report the size as displayed
+      const rotation = Number(
+        videoStream.side_data_list?.find((d: { rotation?: number }) => d.rotation !== undefined)?.rotation ??
+          videoStream.tags?.rotate ??
+          0
+      );
+      const sideways = Math.abs(rotation) % 180 === 90;
+      result.width = sideways ? videoStream.height : videoStream.width;
+      result.height = sideways ? videoStream.width : videoStream.height;
       result.codec = videoStream.codec_name;
 
       // Parse frame rate (usually in format "30/1" or "30000/1001")
@@ -208,8 +208,8 @@ export async function extractVideoMetadata(
     }
 
     // Get duration from format
-    if (probe.format?.duration) {
-      result.duration = parseFloat(probe.format.duration);
+    if (info.format?.duration) {
+      result.duration = parseFloat(info.format.duration);
     }
   } catch (e) {
     // ffprobe not available or failed, return basic metadata
@@ -239,17 +239,24 @@ export async function extractVideoThumbnail(
   outputDir: string,
   publicUrl: string
 ): Promise<VideoThumbnailResult | null> {
-  const thumbnailId = nanoid(12);
-  const thumbnailFilename = `${thumbnailId}.jpg`;
+  // Named after the video, so re-extracting reuses the file and deleting the video can find it
+  const thumbnailFilename = `${path.parse(videoPath).name}.jpg`;
   const thumbnailPath = path.join(outputDir, thumbnailFilename);
+  const grab = (at: string) =>
+    execFileAsync('ffmpeg', ['-ss', at, '-i', videoPath, '-vframes', '1', '-q:v', '2', '-y', thumbnailPath]);
 
   try {
-    // Extract frame at 1 second (or 0 if video is shorter)
+    // Frame at 1 second, or the first frame if the video is shorter (ffmpeg then writes nothing)
     // Using -ss before -i for faster seeking
-    await execAsync(
-      `ffmpeg -ss 1 -i "${videoPath}" -vframes 1 -q:v 2 -y "${thumbnailPath}" 2>/dev/null || ` +
-      `ffmpeg -ss 0 -i "${videoPath}" -vframes 1 -q:v 2 -y "${thumbnailPath}"`
-    );
+    const exists = await fs.access(thumbnailPath).then(() => true, () => false);
+    if (!exists) {
+      try {
+        await grab('1');
+        await fs.access(thumbnailPath);
+      } catch {
+        await grab('0');
+      }
+    }
 
     // Read the thumbnail and process with sharp
     const thumbnailBuffer = await fs.readFile(thumbnailPath);

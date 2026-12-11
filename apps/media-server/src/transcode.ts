@@ -1,24 +1,40 @@
-import { exec, spawn } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import fs from 'fs/promises';
 
-const execAsync = promisify(exec);
+// execFile, never exec: paths go to ffmpeg/ffprobe as arguments, so no shell ever parses them
+export const execFileAsync = promisify(execFile);
+
+/** ffprobe a file as JSON (format + streams) */
+export async function probe(filePath: string) {
+  const { stdout } = await execFileAsync(
+    'ffprobe',
+    ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', filePath],
+    { maxBuffer: 10 * 1024 * 1024 }
+  );
+  return JSON.parse(stdout);
+}
 
 // Transcoding configuration - easy to modify
 const TRANSCODE_CRF = 18; // 0-51, lower = better quality (18 = visually lossless)
 const TRANSCODE_PRESET = 'slow'; // ultrafast, superfast, veryfast, faster, fast, medium, slow, slower, veryslow
 const TRANSCODE_AUDIO_BITRATE = '256k';
 
-// Web-compatible codecs
+// Web-compatible codecs. Browsers only decode 8-bit 4:2:0 H.264, so 10-bit / 4:2:2 gets re-encoded.
 const WEB_COMPATIBLE_VIDEO_CODECS = ['h264', 'avc1', 'avc'];
 const WEB_COMPATIBLE_AUDIO_CODECS = ['aac', 'mp4a'];
+const WEB_COMPATIBLE_PIX_FMTS = ['yuv420p', 'yuvj420p'];
+
+// Keep only the first video and first audio stream (the ones checked below); drop subtitles/data,
+// which mp4 often can't hold
+const STREAM_ARGS = ['-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn'];
 
 export interface VideoCodecInfo {
   container: string;
   videoCodec: string | null;
   audioCodec: string | null;
   isWebCompatible: boolean;
-  /** H.264/AAC in a non-MP4 container (e.g. iPhone .mov): rewrap, no re-encode */
+  /** 8-bit H.264 + AAC in a non-MP4 container (e.g. iPhone .mov): rewrap, no re-encode */
   canRemux: boolean;
 }
 
@@ -34,30 +50,34 @@ export interface TranscodeResult {
  */
 export async function analyzeVideoCodecs(filePath: string): Promise<VideoCodecInfo> {
   try {
-    const { stdout } = await execAsync(
-      `ffprobe -v quiet -print_format json -show_format -show_streams "${filePath}"`
-    );
+    const info = await probe(filePath);
 
-    const probe = JSON.parse(stdout);
-
-    const videoStream = probe.streams?.find(
+    const videoStream = info.streams?.find(
       (s: { codec_type: string }) => s.codec_type === 'video'
     );
-    const audioStream = probe.streams?.find(
+    const audioStream = info.streams?.find(
       (s: { codec_type: string }) => s.codec_type === 'audio'
     );
+    const otherStreams = info.streams?.filter(
+      (s: { codec_type: string }) => s.codec_type !== 'video' && s.codec_type !== 'audio'
+    ).length ?? 0;
+    const audioStreams = info.streams?.filter(
+      (s: { codec_type: string }) => s.codec_type === 'audio'
+    ).length ?? 0;
 
-    const container = probe.format?.format_name?.split(',')[0] || 'unknown';
+    const container = info.format?.format_name?.split(',')[0] || 'unknown';
     const videoCodec = videoStream?.codec_name?.toLowerCase() || null;
     const audioCodec = audioStream?.codec_name?.toLowerCase() || null;
 
     // Check if web compatible
     const isMP4Container = container === 'mov' && filePath.endsWith('.mp4') || container === 'mp4';
     const isH264 = videoCodec && WEB_COMPATIBLE_VIDEO_CODECS.includes(videoCodec);
+    const is8Bit420 = WEB_COMPATIBLE_PIX_FMTS.includes(videoStream?.pix_fmt);
     const isAACOrNoAudio = !audioCodec || WEB_COMPATIBLE_AUDIO_CODECS.includes(audioCodec);
 
-    const canRemux = Boolean(isH264 && isAACOrNoAudio);
-    const isWebCompatible = isMP4Container && canRemux;
+    const canRemux = Boolean(isH264 && is8Bit420 && isAACOrNoAudio);
+    // Kept as-is only when nothing needs dropping; extra streams go through a remux
+    const isWebCompatible = isMP4Container && canRemux && audioStreams <= 1 && otherStreams === 0;
 
     return {
       container,
@@ -87,13 +107,24 @@ export function needsTranscoding(codecInfo: VideoCodecInfo): boolean {
 }
 
 /**
- * Transcode video to MP4/H.264/AAC format
+ * Transcode video to MP4/H.264/AAC format. A remux that ffmpeg refuses falls back to re-encoding.
  */
 export async function transcodeVideo(
   inputPath: string,
   outputPath: string,
   remux = false
 ): Promise<TranscodeResult> {
+  if (remux) {
+    try {
+      return await runFfmpeg(inputPath, outputPath, true);
+    } catch (error) {
+      console.warn('Remux failed, re-encoding instead:', error instanceof Error ? error.message.slice(0, 300) : error);
+    }
+  }
+  return runFfmpeg(inputPath, outputPath, false);
+}
+
+function runFfmpeg(inputPath: string, outputPath: string, remux: boolean): Promise<TranscodeResult> {
   return new Promise((resolve, reject) => {
     const codecArgs = remux
       ? ['-c', 'copy']
@@ -107,6 +138,7 @@ export async function transcodeVideo(
         ];
     const args = [
       '-i', inputPath,
+      ...STREAM_ARGS,
       ...codecArgs,
       '-movflags', '+faststart', // Enable instant playback
       '-y', // Overwrite output
@@ -174,7 +206,7 @@ export async function transcodeVideo(
  */
 export async function checkFfmpegAvailable(): Promise<boolean> {
   try {
-    await execAsync('ffmpeg -version');
+    await execFileAsync('ffmpeg', ['-version']);
     return true;
   } catch {
     return false;
