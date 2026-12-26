@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import MobiusStripLogo from "./MobiusStripLogo";
+import SoundToggle from "./SoundToggle";
 
 const MESSAGE_CHARS = "<33333by<3markus<333333no<3please<3stop<3this<3will overflow!!!!asdfqwerzxcvwhydoesthisexist_________okay_tired_yet?".split("");
 
@@ -60,11 +61,11 @@ export default function Header() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-sm border-b border-border/50 transition-transform duration-300 ${
+      className={`fixed top-0 left-0 right-0 z-50 [view-transition-name:site-header] bg-background/80 backdrop-blur-sm transition-transform duration-300 ${
         isVisible ? "translate-y-0" : "-translate-y-full"
       }`}
     >
-      <div className="container mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+      <div className="container mx-auto px-4 sm:px-6 py-4 lg:py-5 flex items-center justify-between">
         <h1 className="flex font-array text-2xl">
           feed<span className="animate-pulse">_</span>
         </h1>
@@ -89,6 +90,7 @@ export default function Header() {
               ))}
             </span>
           )}
+          <SoundToggle />
           <button
             onClick={handleLogoClick}
             className="cursor-pointer hover:scale-105 active:scale-95 transition-transform"

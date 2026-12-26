@@ -8,7 +8,7 @@ interface HeroGlobeContextValue {
 }
 
 const HeroGlobeContext = createContext<HeroGlobeContextValue>({
-  heroVisible: true,
+  heroVisible: false, // pages without a provider have no hero globe (/live)
   setHeroVisible: () => {},
 });
 

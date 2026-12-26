@@ -1,32 +1,52 @@
-"use client";
+import { useId } from "react";
 
-import { useEffect, useRef } from "react";
+// Traced from the old 225 KB mp4: the strip never moves, only the two texts slide
+// along it. Each slides exactly one word per loop, so the loop has no seam.
+const STRIP =
+  "M1973 1115c-49-3-85-11-147-31-23-8-57-20-64-23-1 0-10-4-19-7-29-11-98-39-118-48-2 0-7-3-12-5-6-2-13-5-16-7-3-1-18-7-33-14-16-7-33-14-37-16-5-2-13-6-16-7-4-2-14-6-22-10-8-4-15-7-16-7 0 0-18-8-61-28-15-7-69-32-74-35-18-9-50-23-51-23-2 0-6 2-19 8-5 2-14 6-20 9-7 3-14 6-17 8-4 2-24 11-46 22-22 10-51 24-65 30-14 7-29 14-34 16-28 13-93 40-135 56-61 23-128 44-172 54-34 7-58 12-79 15-235 36-421-27-559-188-26-30-26-26-25-132 0-68 0-95 3-149 1-11 2-38 3-61 2-38 2-43 4-48 1-3 3-9 4-15 17-63 63-125 127-166 79-51 195-72 331-60 6 0 17 1 24 2 38 3 98 11 138 19 28 5 50 10 59 12 12 2 41 9 53 12 17 4 51 13 72 19 4 2 11 4 15 5 33 10 109 36 135 46 3 2 15 6 25 10 57 22 122 53 155 73 4 3 12 8 18 12 19 12 13 13 52-4 8-3 19-8 24-10 34-15 131-59 156-71 5-2 19-9 33-16 13-6 40-20 61-30 54-28 95-45 130-55 6-2 11-3 11-3 2-2 26-8 46-13 160-39 322-32 447 20 43 17 97 50 119 71 2 1 6 5 10 8 42 33 103 116 112 151 3 10 3 45 0 107-4 122-5 160-5 197 0 48-2 61-15 87-58 121-297 225-490 213zm57-38c63-3 127-17 190-40 112-41 194-103 219-165 5-14 6-17 6-75 1-25 2-58 2-74 1-16 1-38 2-49 0-11 0-38 1-58 1-52 3-51-30-18-56 56-128 96-198 110-38 7-63 11-119 15-30 2-135 2-164 0-77-5-127-13-174-27-14-4-39-13-49-18-8-4-15-3-39 7-2 1-14 6-26 11-44 17-49 18-71 28-13 5-29 11-35 14-6 2-15 5-19 7-11 5-21 10-39 17-9 4-23 10-32 14-10 5-19 9-21 10-6 1-18 7-26 11-4 2-13 7-20 10-25 11-46 23-47 27-2 3-4 2 74 38 26 13 56 26 74 34 9 4 17 8 18 8 0 0 7 4 16 7 8 4 19 9 25 11 43 20 140 60 168 71 5 2 17 7 27 11 20 7 56 21 69 25 4 2 9 4 10 4 2 1 4 2 7 3 2 0 13 3 23 6 17 6 23 8 42 13 41 10 88 15 136 12zm-1429-386c52-5 118-18 187-36 15-4 19-7 13-9-8-4-61-21-69-23-3 0-7-2-9-2-15-5-65-17-93-22-121-21-219-15-289 20-29 15-29 16-1 29 7 4 14 7 17 8 4 2 37 14 46 17 33 10 60 15 105 20 15 2 71 0 93-2zm1495-6c82-5 126-13 170-30 16-6 16-6 2-18-78-61-230-66-407-14-9 2-18 5-20 5-11 3-59 19-69 23-9 3-8 9 0 9 1 0 7 1 12 3 69 20 200 29 312 22zm-1214-57c28-9 72-23 101-32 52-18 87-31 127-46 11-4 22-8 24-8 2-1 7-3 11-5 8-3 13-5 41-16 76-32 71-29 71-32 0-5-46-30-91-50-6-3-12-6-13-7-5-2-52-21-79-32-8-3-17-6-21-8-20-8-77-27-104-35-41-12-93-26-111-30-56-13-61-14-94-20-13-2-28-5-34-6-6-1-14-2-19-3-5-1-19-2-32-4-190-24-306-6-401 59-16 11-41 36-61 61-8 10-24 40-29 56-5 11-5 11 10 26 7 7 14 14 14 15 24 25 98 92 103 94 1 0 5-2 14-7 89-51 221-59 371-23 4 1 12 3 17 4 49 12 130 38 161 51 5 3 9 2 24-2z";
 
-interface MobiusStripLogoProps {
-  className?: string;
-}
+// from - to is the width of one word in Array Bold at 46px without kerning,
+// plus the letter spacing. Change the word, font size or spacing and it must be redone.
+const TEXTS = [
+  { d: "M330 188C353 177.1 377 166.4 400 157.7C434 144.9 469 136.5 503 136.3C537 136.1 572 144.1 606 168.7C617 176.8 629 185.8 640 196", word: "NO EVANGER ", spacing: 7, from: -733.75, to: -320.375 },
+  { d: "M10 205C29 225.7 47 235.5 66 243.5C86 251.9 105 255.1 125 255.4C158 255.9 192 249.1 225 237.9C260 226.1 295 214.1 330 200", word: "NO EVANGER ", spacing: 1.4, from: -648.55, to: -296.775 },
+  { d: "M0 190C13 182.1 25 173.0 38 166.5C71 149.3 105 134.0 138 134C193 134.0 249 163.7 304 189.6C348 210.4 393 234.3 437 250C459 257.8 481 263.1 503 261.8C525 260.5 548 252.2 570 236C590 221.5 610 204.0 630 186", word: "MARKUS ", spacing: 0, from: -101.75, to: -337.5, front: true },
+];
 
-export default function MobiusStripLogo({ className = "" }: MobiusStripLogoProps) {
-  const videoRef = useRef<HTMLVideoElement>(null);
+export default function MobiusStripLogo({ className = "" }: { className?: string }) {
+  const id = useId();
 
-  useEffect(() => {
-    // Ensure video plays on mount
-    videoRef.current?.play().catch(() => {
-      // Autoplay may be blocked, that's ok
-    });
-  }, []);
+  const texts = TEXTS.map(({ d, word, spacing, from, to, front }, i) => (
+    <g key={i} clipPath={`url(#${id}${front ? "front" : "back"})`}>
+      <path id={id + i} d={d} fill="none" />
+      <text dy="14.4" letterSpacing={spacing} fill={front ? "var(--background)" : undefined}>
+        <textPath href={`#${id}${i}`} startOffset={from}>
+          {word.repeat(5)}
+          <animate attributeName="startOffset" from={from} to={to} dur="5s" repeatCount="indefinite" />
+        </textPath>
+      </text>
+    </g>
+  ));
 
   return (
-    <video
-      ref={videoRef}
-      className={className}
-      autoPlay
-      loop
-      muted
-      playsInline
-      preload="auto"
+    <svg
+      viewBox="0 0 640 360"
+      role="img"
+      aria-label="Markus Evanger"
+      className={`font-array font-bold ${className}`}
+      fill="currentColor"
+      fontSize="46"
+      style={{ fontKerning: "none", whiteSpace: "pre" }}
     >
-      <source src="/mobius-strip-logo.mp4" type="video/mp4" />
-    </video>
+      <clipPath id={`${id}back`}>
+        <path d="M36 0H614V360H36z" />
+      </clipPath>
+      <clipPath id={`${id}front`}>
+        <path d="M34 0H560L583 198 612 226V360H34z" />
+      </clipPath>
+      {texts.slice(0, 2)}
+      <path d={STRIP} transform="matrix(.25 0 0 -.25 0 360)" />
+      {texts[2]}
+    </svg>
   );
 }

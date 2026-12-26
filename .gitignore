@@ -47,3 +47,6 @@ next-env.d.ts
 
 # media server uploads (local dev)
 uploads/
+
+# the travel plan (dates, flights): never in this public repo
+.private/

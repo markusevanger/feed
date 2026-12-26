@@ -1,0 +1,44 @@
+/* The look of markusevanger.no (brb-static): white paper, pixel cursors, square corners.
+   Only pages containing .basic; everything goes through the theme variables, so the components stay the same. */
+:root:has(.basic) {
+  color-scheme: light;
+  --background: #fff;
+  --foreground: #000;
+  --popover: #fff;
+  --popover-foreground: #000;
+  --secondary: #fff;
+  --secondary-foreground: #000;
+  --muted: #fff;
+  --muted-foreground: #444;
+  --accent: #ccf;
+  --accent-foreground: #000;
+  --border: #000;
+  --ring: #000;
+  --radius: 0px;
+  cursor: url(/cursor.svg) 1 0, auto;
+}
+.basic {
+  --radius-2xl: 0px;
+  /* Small labels at 16px */
+  --text-xs: 1rem;
+  --text-xs--line-height: 1.2;
+}
+.basic :is(p, h2) {
+  cursor: url(/cursor-text.svg) 8 14, text;
+}
+.basic a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.basic .feed-media > :not(.feed-tag) {
+  box-shadow: none;
+}
+/* No line under the post titles */
+.basic [id^="post-"] > :first-child {
+  border: 0;
+}
+/* The header floats on the map, no bar behind it */
+.basic header {
+  background: none;
+  backdrop-filter: none;
+}

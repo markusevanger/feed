@@ -5,7 +5,6 @@
 import localFont from 'next/font/local'
 import Script from 'next/script'
 import { BreakpointIndicator } from "@/components/BreakpointIndicator";
-import { DevPerformanceMonitor } from "@/components/DevPerformanceMonitor";
 import "./globals.css";
 
 
@@ -41,7 +40,6 @@ export default function RootLayout({
       <body className={`${arrayFont.variable} antialiased`}>
         {children}
         <BreakpointIndicator />
-        <DevPerformanceMonitor />
         {/* Spin the favicon globe on the site (not the Studio). Browsers that ignore favicon changes
             (Safari) keep the static icon.png / favicon.ico. Updates every icon link each tick, so it
             survives Next re-rendering the metadata links. */}

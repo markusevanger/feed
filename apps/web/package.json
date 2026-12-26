@@ -29,6 +29,7 @@
     "cobe": "^2.1.0",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.89.0",
+    "maplibre-gl": "^6.22.0",
     "nanoid": "^6.0.2",
     "next": "^16.5.1",
     "next-sanity": "^13.5.2",

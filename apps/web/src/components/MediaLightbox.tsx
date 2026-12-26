@@ -4,6 +4,7 @@ import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import Image from "next/image"
+import { uiSound } from "@/lib/sounds"
 import { cn } from "@/lib/utils"
 import { VideoControls, useVideoControls } from "./ui/VideoControls"
 
@@ -66,6 +67,7 @@ export function MediaLightbox(props: MediaLightboxProps) {
   }
 
   const handleOpen = () => {
+    uiSound("open")
     setTransform(calculateTransform())
     setIsAnimating(true)
 
@@ -81,6 +83,7 @@ export function MediaLightbox(props: MediaLightboxProps) {
 
   const handleClose = (newOpen: boolean) => {
     if (!newOpen) {
+      uiSound("back")
       setTransform(calculateTransform())
       setIsAnimating(true)
 

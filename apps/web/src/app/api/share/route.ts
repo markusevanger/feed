@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from 'next-sanity';
 import { nanoid } from 'nanoid';
 import { toSelfHostedMedia, type UploadResponse } from '@feed/shared';
+import { getTrip } from '@/lib/trip';
 
 // Behind proxy.ts auth (Bearer MEDIA_API_KEY). Used by the iOS share Shortcut:
 // files go straight to the media server (Vercel caps bodies at 4.5 MB), then the
@@ -13,6 +14,9 @@ import { toSelfHostedMedia, type UploadResponse } from '@feed/shared';
 // Creates a draft unless publish is true, so it can be reviewed in the Studio first.
 // date (ISO 8601) becomes the post's _createdAt, which orders the feed. Without it the newest
 // EXIF date in the post is used, so a trip lands where it happened instead of at upload time.
+// A date without a time (the Shortcut) is that day: the newest photo from it, else the end of it, so
+// a post from a travel day lands in the city we arrived in.
+// EXIF times are wall-clock: read with the photo's own UTC offset, else the zone we were in on the trip.
 
 const writeClient = createClient({
   projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
@@ -21,6 +25,29 @@ const writeClient = createClient({
   token: process.env.SANITY_API_WRITE_TOKEN,
   useCdn: false,
 });
+
+type TripMoment = (wall: Date) => Date | null;
+
+/** When the photo was taken, as a real moment. */
+function takenAt({ exif, utcOffset }: UploadResponse, tripMoment: TripMoment): string | undefined {
+  if (!exif?.dateTime) return undefined;
+  const wallTime = exif.dateTime.replace(/Z$/, '');
+  const wall = new Date(`${wallTime}Z`);
+  if (isNaN(wall.getTime())) return exif.dateTime;
+  const moment = utcOffset ? new Date(`${wallTime}${utcOffset}`) : (tripMoment(wall) ?? wall);
+  return moment.toISOString();
+}
+
+/** A moment on `day` (YYYY-MM-DD) for the post. */
+function momentOn(day: string, media: UploadResponse[], tripMoment: TripMoment): string {
+  const taken = media.filter((m) => m.exif?.dateTime?.startsWith(day)).map((m) => takenAt(m, tripMoment)).filter(Boolean).sort().pop();
+  if (taken) return taken;
+  const end = tripMoment(new Date(`${day}T23:59:00Z`));
+  if (!end) return day;
+  // Shared the same day: now, not later tonight
+  const now = Date.now();
+  return new Date(end.getTime() - now > 0 && end.getTime() - now < 86400e3 ? now : end).toISOString();
+}
 
 const slugify = (title: string) =>
   title
@@ -77,8 +104,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Sharing still works if the travel plan can't be read, the times are just less exact
+  const tripMoment = await getTrip().catch((err) => console.error('Share: no travel plan', err)).then((trip): TripMoment => trip?.moment ?? (() => null));
+  const givenDate = body.date ?? query.get('date');
   const rawDate =
-    body.date ?? query.get('date') ?? media.map((m) => m.exif?.dateTime).filter(Boolean).sort().pop();
+    typeof givenDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(givenDate)
+      ? momentOn(givenDate, media, tripMoment)
+      : givenDate ?? media.map((m) => takenAt(m, tripMoment)).filter(Boolean).sort().pop();
   const date = typeof rawDate === 'string' && rawDate ? new Date(rawDate) : undefined;
   if (date && isNaN(date.getTime())) {
     return NextResponse.json({ error: `Invalid date "${rawDate}", use ISO 8601` }, { status: 400 });

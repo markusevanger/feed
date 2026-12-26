@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { LIVE_END } from '@/lib/live';
 
 const KEY = process.env.MEDIA_API_KEY;
 const COOKIE = 'feed_owner';
@@ -13,6 +14,13 @@ const SESSION = KEY ? createHmac('sha256', KEY).update('owner-session').digest('
  *   login sets an HttpOnly cookie so the Studio's own fetches to /api pass too.
  */
 export function proxy(request: NextRequest) {
+  // Until the trip ends the front page is the live page (checked per request: the pages are static)
+  if (request.nextUrl.pathname === '/') {
+    return new Date() < LIVE_END
+      ? NextResponse.redirect(new URL('/live', request.url), 307)
+      : NextResponse.next();
+  }
+
   if (!KEY) {
     // Local dev may run the media server without a key; never fail open in production.
     return process.env.NODE_ENV === 'development'
@@ -54,5 +62,5 @@ function safeEqual(input: string | undefined, expected: string): boolean {
 }
 
 export const config = {
-  matcher: ['/studio/:path*', '/api/upload', '/api/media/:path*', '/api/share'],
+  matcher: ['/', '/studio/:path*', '/api/upload', '/api/media/:path*', '/api/share'],
 };

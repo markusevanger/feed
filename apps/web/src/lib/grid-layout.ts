@@ -77,7 +77,7 @@ const noise = (n: number) => {
 
 /**
  * "Organic" layout: scatter the items along a meandering spine, then relax. Each step every item is
- * pulled up and towards the spine, and overlapping pairs are pushed apart, like bubbles settling.
+ * pulled up and towards the spine (portrait pairs: towards their own side), and overlapping pairs are pushed apart, like bubbles settling.
  * Positions are % of the column width; the column gets aspect-ratio 100 / height (globals.css).
  * On mobile the same items just wander down one column: --ox is the horizontal position as 0..1.
  */
@@ -88,12 +88,32 @@ export function organicLayout(
   tagLengths: number[] = [],
 ): { height: number; styles: CSSProperties[]; tags: CSSProperties[] } {
   const GAP = 2;
-  const boxes = items.map((media, i) => {
-    const ar =
-      media.mediaType === "image" ? media.aspectRatio || 1 : media.orientation === "horizontal" ? 16 / 9 : 9 / 16;
+  const ratios = items.map((media) =>
+    media.mediaType === "image" ? media.aspectRatio || 1 : media.orientation === "horizontal" ? 16 / 9 : 9 / 16
+  );
+  // Two portraits in a row share the full width, unevenly; pairedWith is the other one
+  const pairedWith: (number | undefined)[] = [];
+  ratios.forEach((ar, i) => {
+    if (i > 0 && ar <= 1 && ratios[i - 1] <= 1 && pairedWith[i - 1] === undefined) {
+      pairedWith[i] = i - 1;
+      pairedWith[i - 1] = i;
+    }
+  });
+  const PAIR = 100 - GAP - 0.5; // a hair under, so rounding never makes them collide
+  const boxes = ratios.map((ar, i) => {
     const n = seed * 101 + i;
-    const w = ar > 1 ? 40 + noise(n) * 38 : 26 + noise(n) * 22;
-    const spine = 50 + Math.sin(i * 0.9 + seed) * 28 + (noise(n + 7) - 0.5) * 20; // centre x it drifts to
+    const other = pairedWith[i];
+    let w: number, spine: number; // spine: centre x it drifts to
+    if (other !== undefined) {
+      const first = Math.min(i, other);
+      const firstW = PAIR * (0.42 + noise(seed * 101 + first) * 0.16);
+      w = i === first ? firstW : PAIR - firstW;
+      const left = noise(seed * 101 + first + 7) < 0.5 === (i === first);
+      spine = left ? w / 2 : 100 - w / 2;
+    } else {
+      w = ar > 1 ? 66 + noise(n) * 32 : 56 + noise(n) * 16;
+      spine = 50 + Math.sin(i * 0.9 + seed) * 28 + (noise(n + 7) - 0.5) * 20;
+    }
     return { ar, w, h: w / ar, spine, x: spine - w / 2, y: i * 18 + noise(n + 13) * 10 };
   });
 
@@ -139,22 +159,24 @@ export function organicLayout(
     placed.push(b);
   }
 
-  const height = Math.max(...boxes.map((b) => b.y + b.h), 1);
+  let height = Math.max(...boxes.map((b) => b.y + b.h), 1);
 
   // Tags (people's @handles) go in empty spots, spread down the post: search outwards from evenly
   // spaced heights for a free spot. Sizes in % of column width, sized for the narrowest desktop
-  // column (~640px): text-xs mono is ~7.2px a character, one line ~16px.
-  const TAG_H = 3;
+  // column (~460px, half the screen on /live): text-xs mono is ~7.2px a character, one line ~16px.
+  // No free spot: a line of its own under the media.
+  const TAG_H = 3.5;
+  const mediaHeight = height;
   const taken = boxes.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h }));
   const free = (x: number, y: number, w: number) =>
     !taken.some((b) => x < b.x + b.w + 1 && b.x < x + w + 1 && y < b.y + b.h + 1 && b.y < y + TAG_H + 1);
   const tags = tagLengths.map((length, k) => {
-    const TAG_W = Math.min(100, length * 1.15 + 1);
-    const target = ((k + 0.5) / tagLengths.length) * height;
-    let spot = { x: 0, y: Math.max(0, Math.min(target, height - TAG_H)) }; // fallback: overlap, but stay in the post
+    const TAG_W = Math.min(100, length * 1.6 + 1);
+    const target = ((k + 0.5) / tagLengths.length) * mediaHeight;
+    let spot: { x: number; y: number } | null = null;
     search: for (let step = 0; step < 60; step++) {
       const y = target + (step % 2 ? 1 : -1) * Math.ceil(step / 2) * 1.5;
-      if (y < 0 || y + TAG_H > height) continue;
+      if (y < 0 || y + TAG_H > mediaHeight) continue;
       for (const fx of [noise(seed * 53 + k), 0, 1, 0.5, 0.25, 0.75]) {
         const x = fx * (100 - TAG_W);
         if (free(x, y, TAG_W)) {
@@ -163,13 +185,17 @@ export function organicLayout(
         }
       }
     }
+    if (!spot) {
+      spot = { x: noise(seed * 53 + k) * (100 - TAG_W), y: height + 1 };
+      height = spot.y + TAG_H;
+    }
     taken.push({ ...spot, w: TAG_W, h: TAG_H });
-    return { "--tl": `${spot.x}%`, "--tt": `${(spot.y / height) * 100}%` } as CSSProperties;
+    return spot;
   });
 
   return {
     height,
-    tags,
+    tags: tags.map((t) => ({ "--tl": `${t.x}%`, "--tt": `${(t.y / height) * 100}%` }) as CSSProperties),
     styles: boxes.map((b) => ({
       "--ar": b.ar,
       "--ox": b.x / Math.max(1, 100 - b.w),

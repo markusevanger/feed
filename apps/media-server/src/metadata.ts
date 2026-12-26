@@ -98,6 +98,8 @@ export async function extractImageMetadata(buffer: Buffer): Promise<ImageMetadat
         result.exif.dateTime = parseExifDate(
           exif.Photo?.DateTimeOriginal || exif.Image?.DateTime
         );
+        const offset = exif.Photo?.OffsetTimeOriginal || exif.Photo?.OffsetTime;
+        if (offset && /^[+-]\d\d:\d\d$/.test(offset)) result.utcOffset = offset;
       }
 
       // Camera info

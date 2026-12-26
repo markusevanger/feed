@@ -1,4 +1,4 @@
-import FeedMedia from "@/components/FeedMedia";
+import FeedPost, { POST_PROJECTION, type PostWithMedia } from "@/components/FeedPost";
 import { FeedContainer } from "@/components/FeedContainer";
 import HeroSection from "@/components/HeroSection";
 
@@ -8,21 +8,18 @@ import { HeroGlobeProvider } from "@/contexts/HeroGlobeContext";
 import IntroAnimation from "@/components/IntroAnimation";
 import MobiusStripLogo from "@/components/MobiusStripLogo";
 import PostFilterBadges from "@/components/PostFilterBadges";
-import { organicLayout } from "@/lib/grid-layout";
 import { client } from "@/sanity/lib/client";
-import { isSameDay } from "date-fns";
 import Link from "next/link";
 import Script from "next/script";
 import type { Metadata } from "next";
-import type { Person, Post, SelfHostedMedia } from "../../../sanity.types";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://feed.markusevanger.no";
 
 export const metadata: Metadata = {
-  title: "Feed | Markus Evanger",
+  title: "Feed",
   description: "A curated feed of images and videos by Markus Evanger",
   openGraph: {
-    title: "Feed | Markus Evanger",
+    title: "Feed",
     description: "A curated feed of images and videos by Markus Evanger",
     url: SITE_URL,
     siteName: "Feed",
@@ -41,7 +38,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Feed | Markus Evanger",
+    title: "Feed",
     description: "A curated feed of images and videos by Markus Evanger",
     images: [`${SITE_URL}/feed-share.jpg`],
   },
@@ -53,14 +50,6 @@ export const metadata: Metadata = {
 
 // Tag for on-demand revalidation via webhook
 export const revalidate = false; // Only revalidate when triggered
-
-// Extend types with _key from array items
-type PostMediaItem = { _key: string } & SelfHostedMedia;
-
-interface PostWithMedia extends Omit<Post, 'media' | 'people'> {
-  media: PostMediaItem[] | null;
-  people: Pick<Person, '_id' | 'name' | 'instagram' | 'website'>[] | null;
-}
 
 function generateJsonLd(posts: PostWithMedia[]) {
   const websiteSchema = {
@@ -92,7 +81,7 @@ function generateJsonLd(posts: PostWithMedia[]) {
       "@type": "ItemList",
       numberOfItems: posts.length,
       itemListElement: posts.map((post, index) => {
-        const postUrl = `${SITE_URL}/#post-${post.slug?.current}`;
+        const postUrl = `${SITE_URL}/archive#post-${post.slug?.current}`;
         const images = post.media?.filter((m) => m.mediaType === "image") || [];
         const firstImage = images[0];
 
@@ -146,31 +135,7 @@ const FRONTPAGE_QUERY = `*[_type == "frontpage" && _id == "frontpage"][0]{
   heroContent
 }`;
 
-const POST_QUERY = `*[_type == "post"] | order(_createdAt desc) {
-  _id,
-  _type,
-  _createdAt,
-  _updatedAt,
-  _rev,
-  title,
-  slug,
-  people[]->{ _id, name, instagram, website },
-  media[]{
-    _key,
-    _type,
-    mediaType,
-    url,
-    width,
-    height,
-    aspectRatio,
-    lqip,
-    alt,
-    exif,
-    location,
-    mimeType,
-    orientation
-  }
-}`;
+const POST_QUERY = `*[_type == "post"] | order(_createdAt desc) ${POST_PROJECTION}`;
 
 function extractGlobeLocations(posts: PostWithMedia[]) {
   const locations: { lat: number; lon: number; label: string; postSlug: string; postTitle: string; count: number }[] = [];
@@ -223,73 +188,14 @@ export default async function Page() {
         posts={posts.map((p) => ({ _id: p._id, title: p.title, slug: p.slug?.current ?? null }))}
       />
 
-      <main className="relative z-0 container mx-auto px-4 sm:px-6 mt-20 mb-10 min-h-screen">
+      <main className="relative z-0 container mx-auto px-4 sm:px-6 mt-20 lg:mt-48 mb-32 min-h-screen">
 
         <PostFilterBadges posts={posts.map((p) => ({ _id: p._id, title: p.title, slug: p.slug?.current ?? null }))} position="fixed" globeLocations={globeLocations} />
 
         <FeedContainer>
-          <div className="flex flex-col gap-40 lg:px-40">
+          <div className="flex flex-col gap-32 lg:gap-64 lg:px-40">
             {posts && posts.length > 0 ? (
-              posts.map((post) => (
-                <div key={post._id} id={`post-${post.slug?.current}`} className="scroll-mt-4">
-                  <div className="flex justify-between border-b border-border mb-2 pb-1 font-array">
-                    <h2 className="text-2xl">{post.title}</h2>
-                    <div className="flex items-center gap-1">
-                      {isSameDay(new Date(post._createdAt), new Date()) &&
-                        <span className="relative flex items-center justify-center size-2">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-300 opacity-75"></span>
-                          <span className="relative inline-flex size-2 rounded-full bg-sky-400"></span>
-                        </span>}
-                      <p className="text-xs text-accent-foreground font-mono ">posted @ {new Date(post._createdAt).toLocaleDateString()}</p>
-                    </div>
-                  </div>
-                  {(() => {
-                    // Only media that renders (FeedMedia skips items without a url), or the layouts get holes
-                    const media = (post.media ?? []).filter((m) => m.url);
-                    if (!media.length) {
-                      return <p className="text-muted-foreground font-mono text-center py-8">no media :(</p>;
-                    }
-                    // Seed from the post id, so publishing a new post doesn't reshuffle the others
-                    const seed = [...post._id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1000, 0);
-                    const people = (post.people ?? []).filter(Boolean).map((person) => ({
-                      ...person,
-                      label: person.instagram ? `@${person.instagram}` : person.name,
-                      href: person.website ?? (person.instagram ? `https://www.instagram.com/${person.instagram}/` : null),
-                    }));
-                    const organic = organicLayout(media, seed, people.map((person) => person.label.length));
-                    // Mobile has no free spots: tag k sits in the column after media item tagAfter[k]
-                    const tagAfter = people.map((_, k) => Math.floor(((k + 0.5) * media.length) / people.length));
-                    return (
-                      <div
-                        className="feed-media py-4"
-                        style={{ "--oh": organic.height } as React.CSSProperties}
-                      >
-                        {media.map((m, i) => [
-                          <FeedMedia key={m._key} media={m} style={organic.styles[i]} />,
-                          ...people.map((person, k) =>
-                            tagAfter[k] !== i ? null : person.href ? (
-                              <a
-                                key={person._id}
-                                href={person.href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="feed-tag font-mono text-xs text-muted-foreground hover:text-foreground transition-colors"
-                                style={organic.tags[k]}
-                              >
-                                {person.label}
-                              </a>
-                            ) : (
-                              <span key={person._id} className="feed-tag font-mono text-xs text-muted-foreground" style={organic.tags[k]}>
-                                {person.label}
-                              </span>
-                            )
-                          ),
-                        ])}
-                      </div>
-                    );
-                  })()}
-                </div>
-              ))
+              posts.map((post) => <FeedPost key={post._id} post={post} />)
             ) : (
               <div className="flex justify-center items-center py-20">
                 <p className="text-muted-foreground font-mono">no items :(</p>
@@ -298,7 +204,7 @@ export default async function Page() {
           </div>
         </FeedContainer>
       </main>
-      <footer className="flex flex-col items-center gap-4 py-10 pb-10">
+      <footer className="flex flex-col items-center gap-10 py-24">
         <PostFilterBadges posts={posts.map((p) => ({ _id: p._id, title: p.title, slug: p.slug?.current ?? null }))} position="footer" />
         <MobiusStripLogo className="h-16 w-auto" />
         <div className="text-sm px-4 py-1 bg-muted rounded-full opacity-60 hover:opacity-100 transition-opacity">

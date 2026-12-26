@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import Image from 'next/image'
+import LikeButton from "./LikeButton";
 import MetadataDialog from "./MetadataDialog";
 import Video from "./Video";
 import { MediaLightbox } from "./MediaLightbox";
@@ -34,6 +35,7 @@ export function MediaWrapper({ children, createdAt, metadata, className, style }
           createdAt={createdAt}
         />
       )}
+      {metadata?.url && <LikeButton url={metadata.url} />}
     </div>
   );
 }
@@ -155,6 +157,7 @@ function FeedVideo({ media, style }: FeedMediaProps) {
       >
         <Video video={media} videoRef={videoRef} showControls={false} />
       </MediaLightbox>
+      <LikeButton url={media.url!} />
     </div>
   );
 }

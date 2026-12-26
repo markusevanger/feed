@@ -12,6 +12,8 @@ export interface GlobeLocation {
 interface GlobeSectionProps {
   /** Single location to focus on (sidebar mode) */
   focusLocation?: GlobeLocation | null;
+  /** The places before focusLocation, in order: grayer, with the route through them (sidebar mode) */
+  trail?: GlobeLocation[];
   /** All locations to show as markers (hero mode) */
   allLocations?: GlobeLocation[];
   /** Display mode */
@@ -65,8 +67,27 @@ function makeMarker(lat: number, lon: number, id?: string, size = 0.07) {
   };
 }
 
+/** Sidebar mode: the place in focus, and the trail to it if there is one */
+function focusMarkers(focus: GlobeLocation, trail?: GlobeLocation[]) {
+  const active = makeMarker(focus.lat, focus.lon, "active", trail ? 0.05 : undefined);
+  if (!trail) return [active];
+  return [
+    ...trail.map((l) => ({ ...makeMarker(l.lat, l.lon, undefined, 0.025), color: [0.5, 0.5, 0.5] as [number, number, number] })),
+    { ...active, color: [0.22, 0.74, 0.97] as [number, number, number] }, // sky-400, like the unread dot
+  ];
+}
+
+function trailArcs(focus: GlobeLocation, trail: GlobeLocation[]) {
+  return [...trail, focus].slice(1).map((to, i) => ({
+    from: [trail[i].lat, trail[i].lon] as [number, number],
+    to: [to.lat, to.lon] as [number, number],
+    color: (i === trail.length - 1 ? [0.9, 0.9, 0.9] : [0.5, 0.5, 0.5]) as [number, number, number],
+  }));
+}
+
 export default function GlobeSection({
   focusLocation,
+  trail,
   allLocations,
   mode = "sidebar",
   paused = false,
@@ -136,14 +157,14 @@ export default function GlobeSection({
         });
       } else if (focusLocation) {
         globeRef.current.update({
-          markers: [makeMarker(focusLocation.lat, focusLocation.lon, "active")],
+          markers: focusMarkers(focusLocation, trail),
         });
       } else {
         globeRef.current.update({ markers: [] });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusLocation, mode, paused, allLocations]);
+  }, [focusLocation, trail, mode, paused, allLocations]);
 
   // Globe creation + animation loop
   useEffect(() => {
@@ -163,7 +184,7 @@ export default function GlobeSection({
             makeMarker(loc.lat, loc.lon, `loc-${i}`, 0)
           )
         : focusRef.current
-          ? [makeMarker(focusRef.current.lat, focusRef.current.lon, "active")]
+          ? focusMarkers(focusRef.current, trail)
           : [];
 
     const globe = createGlobe(canvas, {
@@ -180,6 +201,7 @@ export default function GlobeSection({
       markerColor: [0.9, 0.9, 0.9],
       glowColor: [0.15, 0.15, 0.15],
       markers: initialMarkers,
+      ...(trail && focusLocation && { arcs: trailArcs(focusLocation, trail), arcWidth: 0.6, arcHeight: 0.03, scale: 1.7, mapBrightness: 3 }),
     });
     globeRef.current = globe;
 
@@ -191,6 +213,7 @@ export default function GlobeSection({
 
       const focus = focusRef.current;
       const currentMode = modeRef.current;
+      let settled = false;
 
       if (pointerDownRef.current) {
         // User is dragging — don't auto-rotate
@@ -209,6 +232,13 @@ export default function GlobeSection({
         currentPhiRef.current += normalizedDist * 0.05;
         currentThetaRef.current +=
           (targetTheta - currentThetaRef.current) * 0.05;
+        settled = Math.abs(normalizedDist) < 0.001 && Math.abs(targetTheta - currentThetaRef.current) < 0.001;
+      }
+
+      // Turned to the place: nothing changes, so don't redraw every frame
+      if (settled && width === canvas.offsetWidth) {
+        animationId = requestAnimationFrame(animate);
+        return;
       }
 
       width = canvas.offsetWidth;

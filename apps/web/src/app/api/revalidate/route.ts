@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Missing webhook secret' }, { status: 500 });
     }
 
-    const { isValidSignature } = await parseBody<{ _type: string }>(
+    const { isValidSignature, body } = await parseBody<{ _type: string }>(
       request,
       SANITY_WEBHOOK_SECRET
     );
@@ -19,8 +19,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Invalid signature' }, { status: 401 });
     }
 
-    // Revalidate the home page
+    // Likes are fetched by the browser, the pages don't contain them
+    if (body?._type === 'mediaLikes') return NextResponse.json({ revalidated: false });
+
     revalidatePath('/');
+    revalidatePath('/live');
+    revalidatePath('/archive');
 
     return NextResponse.json({ revalidated: true, now: Date.now() });
   } catch (error) {

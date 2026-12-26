@@ -29,6 +29,8 @@ export interface ImageMetadata {
   aspectRatio: number;
   lqip: string;
   exif?: ExifData;
+  /** Zone of exif.dateTime, e.g. "+08:00", if the camera wrote one: dateTime itself is wall-clock time */
+  utcOffset?: string;
   location?: GeoLocation;
 }
 
@@ -64,6 +66,7 @@ export interface UploadResponse {
   aspectRatio?: number;
   lqip?: string;
   exif?: ExifData;
+  utcOffset?: string;
   location?: GeoLocation;
   // Video-specific
   duration?: number;

@@ -39,6 +39,11 @@ export default function IntroAnimation({ children }: IntroAnimationProps) {
   // Cursor phase: wait 1 second showing only "_"
   useEffect(() => {
     if (phase === "cursor") {
+      // A link to one post goes straight there
+      if (window.location.hash.startsWith("#post-")) {
+        const skip = setTimeout(() => setPhase("done"), 0);
+        return () => clearTimeout(skip);
+      }
       // Scroll to top so the animation starts from the correct position
       window.scrollTo(0, 0);
       document.title = "_";

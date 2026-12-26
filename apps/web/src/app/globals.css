@@ -4,6 +4,7 @@
 
 @theme {
   --font-array: "Array", sans-serif;
+  --text-xs: 12px; /* the small print does not shrink with the site */
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -123,6 +124,20 @@
     @apply border-border outline-ring/50;
   }
 
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ring) var(--background);
+  }
+
+  /* The whole site one size down (everything is in rem), except the Studio */
+  html:not(:has(#sanity)) {
+    font-size: 87.5%;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
   body {
     @apply bg-background text-foreground;
   }
@@ -210,3 +225,13 @@
     top: var(--tt);
   }
 }
+
+/* /live: zooms into an email from its row, and back out to it (LiveFeed sets data-nav and --nav-y). The header stands still */
+@keyframes nav-out { to { opacity: 0; scale: var(--nav-old); } }
+@keyframes nav-in { from { opacity: 0; scale: var(--nav-new); } }
+html { --nav-old: 1; --nav-new: 1; }
+html[data-nav="open"] { --nav-old: 1.12; --nav-new: 0.9; }
+html[data-nav="back"] { --nav-old: 0.9; --nav-new: 1.12; }
+::view-transition-old(root), ::view-transition-new(root) { transform-origin: 50% var(--nav-y, 50%); }
+::view-transition-old(root) { animation: nav-out 160ms ease-in both; }
+::view-transition-new(root) { animation: nav-in 320ms 100ms cubic-bezier(0.2, 0, 0, 1) both; }
