@@ -2,9 +2,9 @@
 
 import PostFilterBadges from "@/components/PostFilterBadges";
 import PostGlobe from "@/components/PostGlobe";
-import { livePhase, liveStatus, type LivePhase } from "@/lib/live";
+import { livePhase, type LivePhase } from "@/lib/live";
 import { uiSound } from "@/lib/sounds";
-import { ArrowDownUp, ArrowLeft, Mail, RotateCw } from "lucide-react";
+import { ArrowDownUp, ArrowRight, ArrowLeft, Mail, RotateCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -17,11 +17,13 @@ const everyMinute = (onTick: () => void) => {
 /** `?at=<ISO date>` pretends it's that moment. */
 const pretendNow = () => Date.parse(new URLSearchParams(window.location.search).get("at") ?? "") || null;
 
-const EMPTY: Record<LivePhase, string> = {
-  before: "første post kommer når vi er på vei",
-  during: "ingen poster ennå, følg med",
-  after: "det ble visst ingen poster",
-};
+// :/ in the FIGlet font Ogre
+const EMPTY = String.raw`
+       __
+ _    / /
+(_)  / / 
+ _  / /  
+(_)/_/   `.slice(1);
 
 // The newsletter sign-up (apps/mailer)
 const MAILER = "https://epost.markusevanger.no/";
@@ -247,11 +249,26 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
   }
 
   const unreadCount = emails.filter(isUnread).length;
-  const status = liveStatus(new Date(now));
+  // In the empty inbox, or under the list
+  const reminder = (
+    <form action={MAILER} method="post" className="flex w-full max-w-xs items-center border-b font-mono transition-colors focus-within:border-foreground">
+      <input
+        type="email"
+        name="email"
+        required
+        autoComplete="email"
+        aria-label="Få varsel på e-post"
+        placeholder="Få varsel på e-post"
+        className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-xs placeholder:text-muted-foreground"
+      />
+      <button type="submit" title="Få varsel" aria-label="Få varsel" className="-mr-3 cursor-pointer p-3 text-muted-foreground transition-colors hover:text-foreground">
+        <ArrowRight className="size-4" aria-hidden />
+      </button>
+    </form>
+  );
   return (
     <div className="pt-32 pb-24 lg:px-40 lg:pt-52">
       {intro[phase]}
-      {status && <p className="mb-10 font-mono text-xs text-muted-foreground">{status}</p>}
       <div className="mb-4 flex items-center justify-between text-muted-foreground">
         <h2 className="font-array text-xl text-foreground">
           Innboks{unreadCount > 0 && <span className="ml-2 font-mono text-xs text-muted-foreground">{unreadCount} {unreadCount === 1 ? "ulest" : "uleste"}</span>}
@@ -322,20 +339,12 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
           })}
         </ul>
       ) : (
-        <p className="py-20 text-center font-mono text-muted-foreground">{EMPTY[phase]}</p>
+        <div className="-mx-3 flex flex-col items-center gap-10 border-y px-3 py-20">
+          <pre role="img" aria-label="Ingen poster ennå" className="font-mono text-xs leading-[1.2] select-none">{EMPTY}</pre>
+          {reminder}
+        </div>
       )}
-      <form action={MAILER} method="post" className="mt-16 flex max-w-md items-baseline gap-4 border-b font-mono text-xs focus-within:border-foreground">
-        <input
-          type="email"
-          name="email"
-          required
-          autoComplete="email"
-          aria-label="E-postadresse"
-          placeholder="få nye poster på e-post"
-          className="min-w-0 flex-1 bg-transparent py-3 text-base outline-none placeholder:text-xs placeholder:text-muted-foreground"
-        />
-        <button type="submit" className={BUTTON}>meld på</button>
-      </form>
+      {emails.length > 0 && <div className="mt-16">{reminder}</div>}
     </div>
   );
 }

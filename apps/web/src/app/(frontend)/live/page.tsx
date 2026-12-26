@@ -29,7 +29,7 @@ export const revalidate = 3600;
 
 const LIVE_QUERY = `*[_type == "post" && _createdAt >= $start && _createdAt < $end] | order(_createdAt desc) ${POST_PROJECTION}`;
 
-const DEMO_AT = LIVE_END.getTime() - 56.5 * 3600e3; // near the end: every demo post is out
+const DEMO_AT = Date.parse("2026-12-30T20:00:00Z"); // the first evening: one demo post is out. ?at=2027-01-28T14:30:00Z: all
 
 /**
  * Local dev only, while there are no trip posts yet: one post a day, in the evening,
