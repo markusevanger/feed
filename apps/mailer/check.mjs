@@ -67,6 +67,13 @@ try {
   await fetch(URL_ + linkIn(confirm));
   assert.equal(sql("SELECT confirmed_at FROM subscriber")[0].confirmed_at, null, "opening the link (mail scanners) doesn't confirm");
   assert.equal((await post(linkIn(confirm), {})).status, 200, "confirm");
+  assert.equal((await post(linkIn(confirm), {})).status, 200, "confirming twice is fine");
+  sql("UPDATE subscriber SET asked_at = 1");
+  assert.match(await (await signUp("a@example.com")).text(), /Sjekk e-posten din/, "the page doesn't tell who is on the list");
+  const already = await mails();
+  assert.equal(already.length, 1, "already on the list: one email saying so");
+  assert.match(already[0], /avmeld/);
+  assert.notEqual(sql("SELECT confirmed_at FROM subscriber")[0].confirmed_at, null, "still on the list");
 
   posts.push({ _id: "p2", title: "Dag to", slug: "dag-to", image: null });
   await evening();
@@ -81,6 +88,11 @@ try {
   assert.equal(sql("SELECT count(*) n FROM subscriber")[0].n, 1, "opening unsubscribe doesn't do it");
   await post(linkIn(evening1[0]), { "List-Unsubscribe": "One-Click" });
   assert.deepEqual(sql("SELECT (SELECT count(*) FROM subscriber) s, (SELECT count(*) FROM outbox) o")[0], { s: 0, o: 0 }, "address gone everywhere");
+  assert.equal((await post(linkIn(evening1[0]), {})).status, 200, "unsubscribing twice is fine");
+  assert.equal((await post(linkIn(confirm), {})).status, 410, "an old confirm link doesn't bring them back");
+  await signUp("a@example.com");
+  assert.match((await mails())[0] ?? "", /bekreft/, "can join again");
+  sql("DELETE FROM subscriber");
 
   sql(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<50) INSERT INTO subscriber SELECT 'p'||i||'@example.com','t'||i,1,1 FROM n`);
   sql(`INSERT INTO subscriber VALUES ('late@example.com','late',${Date.now()},NULL)`);

@@ -170,21 +170,23 @@ export default {
     const now = Date.now();
     const row = await env.DB.prepare(
       `INSERT INTO subscriber (email, token, asked_at) VALUES (?1, ?2, ?3)
-       ON CONFLICT (email) DO UPDATE SET asked_at = ?3 WHERE confirmed_at IS NULL AND asked_at < ?3 - 600000
-       RETURNING token`
-    ).bind(email, crypto.randomUUID(), now).first<{ token: string }>();
+       ON CONFLICT (email) DO UPDATE SET asked_at = ?3 WHERE asked_at < ?3 - 600000
+       RETURNING token, confirmed_at`
+    ).bind(email, crypto.randomUUID(), now).first<{ token: string; confirmed_at: number | null }>();
     if (row) {
-      const link = `${env.MAILER}/bekreft?t=${row.token}`;
+      const already = row.confirmed_at !== null; // told in the email only
+      const link = `${env.MAILER}/${already ? "avmeld" : "bekreft"}?t=${row.token}`;
+      const label = already ? "Meld meg av" : "Ja, gi meg varsel";
       try {
         await env.EMAIL.send({
           from: FROM,
           to: email,
-          subject: "Få varsel om nye poster?",
-          text: `Ja, gi meg varsel: ${link}\n`,
-          html: layout(`<pre aria-hidden="true" style="margin:0 0 24px;font:14px/1.2 Menlo,Consolas,monospace">${face("happy")}</pre><a href="${link}" style="color:#111;font-weight:600">Ja, gi meg varsel</a>`),
+          subject: already ? "Du er allerede med" : "Få varsel om nye poster?",
+          text: `${label}: ${link}\n`,
+          html: layout(`<pre aria-hidden="true" style="margin:0 0 24px;font:14px/1.2 Menlo,Consolas,monospace">${face(already ? "grin" : "happy")}</pre><a href="${link}" style="color:#111;font-weight:600">${label}</a>`),
         });
       } catch (error) {
-        console.error("Confirmation failed", (error as { code?: string }).code, (error as Error).message);
+        console.error("Sign-up email failed", (error as { code?: string }).code, (error as Error).message);
         await env.DB.prepare("UPDATE subscriber SET asked_at = 0 WHERE email = ?").bind(email).run();
         return page("hmm", "Prøv igjen senere", back, 502);
       }
