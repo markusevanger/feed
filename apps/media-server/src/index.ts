@@ -290,6 +290,24 @@ app.use(
   })
 );
 
+// The Shortcut's last step, passed on to the site: the phone then only needs this server, since Vercel is
+// unreliable from China. Same key on both. Before express.json(), whose 100 kB is too little for the placeholders.
+const SHARE_URL = 'https://feed.markusevanger.no/api/share';
+app.post('/share', authenticate, apiLimiter, express.text({ type: () => true, limit: '4mb' }), async (req, res) => {
+  try {
+    const response = await fetch(`${SHARE_URL}${new URL(req.originalUrl, 'http://localhost').search}`, {
+      method: 'POST',
+      headers: { authorization: req.headers.authorization ?? '', 'content-type': 'application/json' },
+      body: req.body,
+      signal: AbortSignal.timeout(60_000),
+    });
+    res.status(response.status).type(response.headers.get('content-type') ?? 'text/plain').send(await response.text());
+  } catch (error) {
+    console.error('Share: could not reach the site', error);
+    res.status(502).json({ error: 'Could not reach the site. Check /live before trying again' });
+  }
+});
+
 app.use(express.json());
 
 // API Key authentication middleware

@@ -12,7 +12,7 @@ OBJ = "\ufffc"  # object replacement char marking where a variable sits inside t
 
 out = sys.argv[1]
 UPLOAD_URL = "https://cdn.markusevanger.no/upload"
-SHARE_URL = "https://feed.markusevanger.no/api/share"
+SHARE_URL = "https://cdn.markusevanger.no/share"  # passed on to the site, so posting works where Vercel does not
 NAME = "Trip post"
 
 
