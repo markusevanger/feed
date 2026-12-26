@@ -147,7 +147,7 @@ export default {
 
     if (url.pathname === "/bekreft" && token) {
       if (request.method !== "POST")
-        return page("happy", "Få varsel om nye poster?", `<form method="post"><button>Ja</button></form>`);
+        return page("happy", "Bare ett trykk igjen", `<form method="post"><button>Ja, gi meg varsel</button></form>`);
       const { meta } = await env.DB.prepare(
         `UPDATE subscriber SET confirmed_at = coalesce(confirmed_at, ?1), asked_at = 0 WHERE token = ?2
          AND (confirmed_at IS NOT NULL OR (SELECT count(*) FROM subscriber WHERE confirmed_at IS NOT NULL) < ?3)`
@@ -198,13 +198,28 @@ export default {
       const already = row.confirmed_at !== null; // told in the email only
       const link = `${env.MAILER}/${already ? "avmeld" : "bekreft"}?t=${row.token}`;
       const label = already ? "Meld meg av" : "Ja, gi meg varsel";
+      // Markus may have put them on the list: say what this is and who it's from
+      const [before, after] = already
+        ? ["Du får allerede en e-post når det kommer noe nytt på bildebloggen fra turen til meg (og Noah!).", ""]
+        : [
+            "Heisann! E-posten din ble lagt inn på bildebloggen fra turen til meg (og Noah!) i Kina. Der legger vi ut bilder og videoer, helst hver dag. Vil du ha en e-post når det kommer noe nytt? Trykk under, og så på knappen på siden som åpnes.",
+            "Vil du ikke ha varsel, trenger du ikke gjøre noe.",
+          ];
+      const blog = `${env.SITE}/live`;
       try {
         await env.EMAIL.send({
           from: FROM,
           to: email,
-          subject: already ? "Du er allerede med" : "Få varsel om nye poster?",
-          text: `${label}: ${link}\n`,
-          html: layout(`<pre aria-hidden="true" style="${FACE_STYLE}">${face(already ? "grin" : "happy")}</pre><a href="${link}" style="color:#111;font-weight:600">${label}</a>`),
+          subject: already ? "Du er allerede med" : "Vil du følge turen vår?",
+          text: [before, `${label}: ${link}`, after, `Se bloggen: ${blog}`, "Hilsen Markus"].filter(Boolean).join("\n\n") + "\n",
+          html: layout(
+            `<pre aria-hidden="true" style="${FACE_STYLE}">${face(already ? "grin" : "happy")}</pre>` +
+            `<p style="margin:0 0 24px">${before}</p>` +
+            `<p style="margin:0 0 24px"><a href="${link}" style="color:#111;font-weight:600">${label}</a></p>` +
+            (after && `<p style="margin:0 0 24px">${after}</p>`) +
+            `<p style="margin:0 0 24px">Hilsen Markus</p>` +
+            `<p style="font-size:13px"><a href="${blog}" style="color:#777">Se bloggen</a></p>`
+          ),
         });
       } catch (error) {
         console.error("Sign-up email failed", (error as { code?: string }).code, (error as Error).message);

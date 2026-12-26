@@ -259,7 +259,7 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
           <>
             <h2 className="mb-6 font-array text-2xl">{email.title}</h2>
             <p className="mb-4 max-w-xl leading-relaxed">
-              Dette er bare en enkel bildeblogg fra turen til meg (og Noah!). Det er litt som en innboks, så her er det bare å sjekke innom daglig (isj), så lenge jeg får til å poste hver dag! Eller legg inn e-posten din under.
+              Dette er bare en enkel bildeblogg fra turen til meg (og Noah!). Det er litt som en innboks, så her er det bare å sjekke innom daglig (så lenge alt går fint) eller legge inn e-posten din under for å bli varslet ved ny e-post.
             </p>
             <p className="mb-8">Hilsen Markus & Noah</p>
             <Image src="/velkommen.jpg" alt="Markus og Noah i et stort, hvitt skjell ved sjøen" width={1084} height={724} sizes="(min-width: 640px) 36rem, 100vw" className="mb-12 w-full max-w-xl rounded-lg" />
