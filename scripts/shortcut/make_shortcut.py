@@ -12,6 +12,7 @@ OBJ = "\ufffc"  # object replacement char marking where a variable sits inside t
 
 out = sys.argv[1]
 UPLOAD_URL = "https://cdn.markusevanger.no/upload"
+HEALTH_URL = "https://cdn.markusevanger.no/health"
 SHARE_URL = "https://cdn.markusevanger.no/share"  # passed on to the site, so posting works where Vercel does not
 NAME = "Trip post"
 
@@ -60,6 +61,7 @@ u_key, u_title, u_imgs, u_conv, u_upload, u_combined, u_body, u_enc, u_share, u_
 loop, branch, menu, done = uid(), uid(), uid(), uid()
 u_newest, u_created, u_date, u_iso = uid(), uid(), uid(), uid()
 u_cities, u_city, u_cityval, u_cityenc = uid(), uid(), uid(), uid()
+u_health, u_status, offline = uid(), uid(), uid()
 
 # The cities, in order. From the private plan: this repo is public
 AUTO = "Automatic"
@@ -77,6 +79,16 @@ actions = [
     # The MEDIA_API_KEY: asked for on import (WFWorkflowImportQuestions)
     action("gettext", UUID=u_key, WFTextActionText=""),
     action("setvariable", WFVariableName="APIKey", WFInput=attach(out_ref(u_key, "Text"))),
+    # Stop here on a bad connection, before anything is typed or uploaded. No connection at all: iOS stops it itself
+    action("downloadurl", UUID=u_health, WFURL=HEALTH_URL, WFHTTPMethod="GET"),
+    action("getvalueforkey", UUID=u_status, WFInput=attach(out_ref(u_health, "Contents of URL")),
+           WFDictionaryKey="status", WFGetDictionaryValueType="Value"),
+    action("conditional", GroupingIdentifier=offline, WFControlFlowMode=0, WFCondition=101,
+           WFInput={"Type": "Variable", "Variable": attach(out_ref(u_status, "Dictionary Value"))}),
+    action("alert", WFAlertActionTitle="No contact with the server",
+           WFAlertActionMessage="Turn off Wi-Fi and try again.", WFAlertActionCancelButtonShown=False),
+    action("exit"),
+    action("conditional", GroupingIdentifier=offline, WFControlFlowMode=2, UUID=uid()),
     action("ask", UUID=u_title, WFAskActionPrompt="Post title", WFInputType="Text", WFAllowsMultilineText=False),
     action("setvariable", WFVariableName="Title", WFInput=attach(out_ref(u_title, "Provided Input"))),
     # Which email on /live it goes in. Automatic: by the date
