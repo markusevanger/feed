@@ -7,8 +7,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "epost.markusevanger.no", "custom_domain": true }],
-  // 19:00 in Norway in the winter, and an hour later another try for those that failed
-  "triggers": { "crons": ["0 18 * * *", "0 19 * * *"] },
+  // Looks for new posts, and tries again those that failed
+  "triggers": { "crons": ["*/2 * * * *"] },
   "vars": {
     "SENDING": "on", // "on" starts it. Off: no sign-ups and no emails
     "SITE": "https://feed.markusevanger.no",

@@ -1,6 +1,6 @@
 /**
  * New posts from /live by email, for at most 50 people.
- * The form on /live posts here -> bot check -> confirmation email -> one email an evening when there are new posts.
+ * The form on /live posts here -> bot check -> confirmation email -> an email within two minutes of a new post.
  */
 interface Env {
   DB: D1Database;
@@ -17,7 +17,7 @@ interface Post { _id: string; title: string; slug: string; image: string | null 
 
 const FROM = { email: "hei@feed.markusevanger.no", name: "Markus" };
 const MAX_PEOPLE = 50;
-const MAX_TRIES = 3;
+const MAX_TRIES = 30; // an hour
 const DAY = 86400e3;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -204,21 +204,21 @@ export default {
     return page("wink", "Sjekk e-posten din", `<p>Eller søppelposten.</p>${back}`);
   },
 
-  async scheduled(event: ScheduledController, env: Env) {
+  async scheduled(_: ScheduledController, env: Env) {
     if (env.SENDING !== "on") return console.log("Sending is off");
     const now = Date.now();
     await env.DB.batch([
       env.DB.prepare("DELETE FROM subscriber WHERE confirmed_at IS NULL AND asked_at < ?").bind(now - 7 * DAY),
       env.DB.prepare("DELETE FROM outbox WHERE sent_at < ?1 OR tries >= ?2").bind(now - 7 * DAY, MAX_TRIES),
     ]);
-    if (event.cron !== "0 19 * * *") await queueNewPosts(env, now);
+    await queueNewPosts(env, now);
     await sendOutbox(env);
   },
 } satisfies ExportedHandler<Env>;
 
 async function queueNewPosts(env: Env, now: number) {
-  // The last three days: starting mid-trip doesn't send the whole trip. Without a token only published posts come back
-  const query = `*[_type == "post" && defined(slug.current) && _createdAt > $since] | order(_createdAt asc) {
+  // By when it was shared, not the date on it. Edited older posts are in `announced` already. Without a token only published posts come back
+  const query = `*[_type == "post" && defined(slug.current) && _updatedAt > $since] | order(_createdAt asc) {
     _id, title, "slug": slug.current, "image": media[mediaType == "image" && defined(url)][0].url }`;
   const params = new URLSearchParams({ query, $since: JSON.stringify(new Date(now - 3 * DAY).toISOString()) });
   const response = await fetch(`${env.SANITY}/v2024-03-03/data/query/production?${params}`);
@@ -252,7 +252,7 @@ async function sendOutbox(env: Env) {
       await env.DB.prepare("UPDATE outbox SET sent_at = NULL WHERE id = ?").bind(row.id).run();
     }
   }
-  console.log(`Sent ${sent} of ${results.length}`);
+  if (results.length) console.log(`Sent ${sent} of ${results.length}`);
 }
 
 function postEmail(env: Env, to: string, token: string, posts: Post[]) {

@@ -37,7 +37,7 @@ const mails = async () => {
   return files;
 };
 const post = (p, data) => fetch(URL_ + p, { method: "POST", body: new URLSearchParams(data) });
-const evening = (cron = "0 18 * * *") => fetch(`${URL_}/__scheduled?cron=${encodeURIComponent(cron)}`);
+const tick = () => fetch(`${URL_}/__scheduled?cron=*`);
 const signUp = (email) => post("/", { email, "cf-turnstile-response": "XXXX.DUMMY.TOKEN.XXXX" });
 const linkIn = (mail) => mail.match(/https?:\/\/\S+[?]t=\S+/)[0].replace(URL_, "");
 
@@ -45,7 +45,7 @@ let worker;
 try {
   worker = await start("off");
   assert.equal((await signUp("a@example.com")).status, 503, "closed while off");
-  await evening();
+  await tick();
   assert.equal((await mails()).length, 0, "nothing sent while off");
   await stop(worker);
 
@@ -61,7 +61,7 @@ try {
   assert.equal((await mails()).length, 0, "asking again right away sends nothing");
 
   posts = [{ _id: "p1", title: "Hei & <hå>", slug: "hei", image: "https://cdn.markusevanger.no/a.jpg" }];
-  await evening();
+  await tick();
   assert.equal((await mails()).length, 0, "nothing before confirming");
 
   await fetch(URL_ + linkIn(confirm));
@@ -80,19 +80,19 @@ try {
   assert.notEqual(sql("SELECT confirmed_at FROM subscriber")[0].confirmed_at, null, "still on the list");
 
   posts.push({ _id: "p2", title: "Dag to", slug: "dag-to", image: null });
-  await evening();
-  const evening1 = await mails();
-  assert.equal(evening1.length, 1, "one email");
-  assert.match(evening1[0], /live#post-dag-to/);
-  assert.doesNotMatch(evening1[0], /post-hei/, "not posts from before they joined");
-  await evening(); await evening("0 19 * * *");
+  await tick();
+  const sent = await mails();
+  assert.equal(sent.length, 1, "one email");
+  assert.match(sent[0], /live#post-dag-to/);
+  assert.doesNotMatch(sent[0], /post-hei/, "not posts from before they joined");
+  await tick(); await tick();
   assert.equal((await mails()).length, 0, "same post never twice");
 
-  assert.equal((await fetch(URL_ + linkIn(evening1[0]))).status, 200);
+  assert.equal((await fetch(URL_ + linkIn(sent[0]))).status, 200);
   assert.equal(sql("SELECT count(*) n FROM subscriber")[0].n, 1, "opening unsubscribe doesn't do it");
-  await post(linkIn(evening1[0]), { "List-Unsubscribe": "One-Click" });
+  await post(linkIn(sent[0]), { "List-Unsubscribe": "One-Click" });
   assert.deepEqual(sql("SELECT (SELECT count(*) FROM subscriber) s, (SELECT count(*) FROM outbox) o")[0], { s: 0, o: 0 }, "address gone everywhere");
-  assert.equal((await post(linkIn(evening1[0]), {})).status, 200, "unsubscribing twice is fine");
+  assert.equal((await post(linkIn(sent[0]), {})).status, 200, "unsubscribing twice is fine");
   assert.match(await again("a@example.com"), /cf-turnstile/, "forgotten after leaving");
   assert.equal((await post(linkIn(confirm), {})).status, 410, "an old confirm link doesn't bring them back");
   await signUp("a@example.com");
@@ -103,7 +103,7 @@ try {
   sql(`INSERT INTO subscriber VALUES ('late@example.com','late',${Date.now()},NULL)`);
   assert.equal((await post("/bekreft?t=late", {})).status, 410, "number 51 doesn't fit");
   posts.push({ _id: "p3", title: "Dag tre", slug: "dag-tre", image: null });
-  await evening();
+  await tick();
   assert.equal((await mails()).length, 50, "all fifty get one");
   console.log("ok");
 } catch (error) {
