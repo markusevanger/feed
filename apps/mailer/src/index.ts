@@ -109,6 +109,12 @@ button{margin-top:1.5rem;font:inherit;color:inherit;background:none;border:1px s
   );
 }
 
+// Remembers who confirmed in this browser, so the page can tell them they're on the list and let them off it
+const remember = (response: Response, token: string) => {
+  response.headers.append("set-cookie", `t=${token}; Path=/; Max-Age=${token ? 180 * 86400 : 0}; HttpOnly; Secure; SameSite=Lax`);
+  return response;
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -121,7 +127,7 @@ export default {
       // Mail apps with their own unsubscribe button POST here too. Not on GET: mail scanners open links
       if (request.method === "POST") {
         await env.DB.prepare("DELETE FROM subscriber WHERE token = ?").bind(token).run();
-        return page("sad", "Du er meldt av", back);
+        return remember(page("sad", "Du er meldt av", back), "");
       }
       return page("flat", "Melde deg av?", `<form method="post"><button>Meld meg av</button></form>`);
     }
@@ -132,11 +138,11 @@ export default {
       if (request.method !== "POST")
         return page("happy", "Få varsel om nye poster?", `<form method="post"><button>Ja</button></form>`);
       const { meta } = await env.DB.prepare(
-        `UPDATE subscriber SET confirmed_at = coalesce(confirmed_at, ?1) WHERE token = ?2
+        `UPDATE subscriber SET confirmed_at = coalesce(confirmed_at, ?1), asked_at = 0 WHERE token = ?2
          AND (confirmed_at IS NOT NULL OR (SELECT count(*) FROM subscriber WHERE confirmed_at IS NOT NULL) < ?3)`
       ).bind(Date.now(), token, MAX_PEOPLE).run();
       return meta.changes
-        ? page("grin", "Du er med!", back)
+        ? remember(page("grin", "Du er med!", back), token)
         : page("hmm", "Det gikk ikke", `<p>Lenken er for gammel, eller lista er full.</p>${back}`, 410);
     }
 
@@ -146,6 +152,10 @@ export default {
     const email = String(form?.get("email") ?? "").trim().toLowerCase();
     if (email.length > 254 || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(email))
       return page("hmm", "Sjekk adressen", back, 400);
+
+    const mine = request.headers.get("cookie")?.match(/(?:^|; )t=([\w-]+)/)?.[1];
+    if (mine && await env.DB.prepare("SELECT 1 FROM subscriber WHERE token = ? AND email = ? AND confirmed_at IS NOT NULL").bind(mine, email).first())
+      return page("grin", "Du er allerede med", `<form method="post" action="/avmeld?t=${mine}"><button>Meld meg av</button></form>${back}`);
 
     const check = form?.get("cf-turnstile-response");
     if (!check) {

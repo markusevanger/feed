@@ -66,9 +66,13 @@ try {
 
   await fetch(URL_ + linkIn(confirm));
   assert.equal(sql("SELECT confirmed_at FROM subscriber")[0].confirmed_at, null, "opening the link (mail scanners) doesn't confirm");
-  assert.equal((await post(linkIn(confirm), {})).status, 200, "confirm");
+  const confirmed = await post(linkIn(confirm), {});
+  assert.equal(confirmed.status, 200, "confirm");
+  const cookie = confirmed.headers.get("set-cookie").split(";")[0];
+  const again = (email) => fetch(URL_, { method: "POST", headers: { cookie }, body: new URLSearchParams({ email }) }).then((r) => r.text());
+  assert.match(await again("a@example.com"), /allerede med[^]*Meld meg av/, "the same browser can leave right on the page");
+  assert.match(await again("b@example.com"), /cf-turnstile/, "another address goes the normal way");
   assert.equal((await post(linkIn(confirm), {})).status, 200, "confirming twice is fine");
-  sql("UPDATE subscriber SET asked_at = 1");
   assert.match(await (await signUp("a@example.com")).text(), /Sjekk e-posten din/, "the page doesn't tell who is on the list");
   const already = await mails();
   assert.equal(already.length, 1, "already on the list: one email saying so");
@@ -89,6 +93,7 @@ try {
   await post(linkIn(evening1[0]), { "List-Unsubscribe": "One-Click" });
   assert.deepEqual(sql("SELECT (SELECT count(*) FROM subscriber) s, (SELECT count(*) FROM outbox) o")[0], { s: 0, o: 0 }, "address gone everywhere");
   assert.equal((await post(linkIn(evening1[0]), {})).status, 200, "unsubscribing twice is fine");
+  assert.match(await again("a@example.com"), /cf-turnstile/, "forgotten after leaving");
   assert.equal((await post(linkIn(confirm), {})).status, 410, "an old confirm link doesn't bring them back");
   await signUp("a@example.com");
   assert.match((await mails())[0] ?? "", /bekreft/, "can join again");
