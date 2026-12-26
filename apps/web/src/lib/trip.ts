@@ -40,6 +40,19 @@ export function tripFrom({ stops, zones, demoTitles }: TripPlan) {
       .filter((s) => !s.reachedAt || Date.parse(s.reachedAt) <= now.getTime())
       .map(({ name, lat, lon }) => ({ name, lat, lon }));
 
+  /** Where a post is from, last, after the places before it. `city` on the post decides, else its date does. */
+  const placesOf = (date: Date, city?: string | null): Place[] => {
+    const reached = reachedPlaces(date);
+    const name = city?.trim();
+    if (!name) return reached;
+    const same = (place: Place) => place.name.toLowerCase() === name.toLowerCase();
+    const i = reached.findLastIndex(same);
+    if (i >= 0) return reached.slice(0, i + 1);
+    // Not on the plan ("Chengdu → Chongqing"): the globe stays where the date puts it
+    const place = stops.find(same) ?? { ...reached[reached.length - 1], name };
+    return [...reached.slice(0, -1), { name: place.name, lat: place.lat, lon: place.lon }];
+  };
+
   /** Short Norwegian date where we are, e.g. "7. jan." */
   const dateLabel = (d: Date) =>
     d.toLocaleDateString("nb-NO", { day: "numeric", month: "short", timeZone: zoneAt(d) });
@@ -55,5 +68,5 @@ export function tripFrom({ stops, zones, demoTitles }: TripPlan) {
     return null;
   };
 
-  return { stops, demoTitles, reachedPlaces, dateLabel, moment };
+  return { stops, demoTitles, placesOf, dateLabel, moment };
 }

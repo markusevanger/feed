@@ -57,6 +57,7 @@ auth_header = dictionary([
 u_key, u_title, u_imgs, u_conv, u_upload, u_combined, u_body, u_enc, u_share, u_msg = (uid() for _ in range(10))
 loop, branch, menu, done = uid(), uid(), uid(), uid()
 u_newest, u_created, u_date, u_iso = uid(), uid(), uid(), uid()
+u_city, u_cityenc = uid(), uid()
 
 
 def set_text(var, value):
@@ -71,6 +72,9 @@ actions = [
     action("setvariable", WFVariableName="APIKey", WFInput=attach(out_ref(u_key, "Text"))),
     action("ask", UUID=u_title, WFAskActionPrompt="Post title", WFInputType="Text", WFAllowsMultilineText=False),
     action("setvariable", WFVariableName="Title", WFInput=attach(out_ref(u_title, "Provided Input"))),
+    # Which email on /live it goes in, e.g. "Chengdu → Chongqing". Empty: by the date
+    action("ask", UUID=u_city, WFAskActionPrompt="City (empty = automatic)", WFInputType="Text", WFAllowsMultilineText=False),
+    action("urlencode", UUID=u_cityenc, WFInput=text(out_ref(u_city, "Provided Input")), WFEncodeMode="Encode"),
     # Post date, prefilled with the newest shared item's date; it orders the feed (server: ?date=)
     action("filter.files", UUID=u_newest, WFContentItemInputParameter=attach({"Type": "ExtensionInput"}),
            WFContentItemSortProperty="Creation Date", WFContentItemSortOrder="Latest First",
@@ -120,7 +124,7 @@ actions += [
     action("gettext", UUID=u_body, WFTextActionText=text("[", out_ref(u_combined, "Combined Text"), "]")),
     action("urlencode", UUID=u_enc, WFInput=text(var_ref("Title")), WFEncodeMode="Encode"),
     action("downloadurl", UUID=u_share, WFURL=text(SHARE_URL, "?publish=", var_ref("Publish"), "&date=", out_ref(u_iso, "Formatted Date"),
-                                      "&title=", out_ref(u_enc, "URL Encoded Text")),
+                                      "&city=", out_ref(u_cityenc, "URL Encoded Text"), "&title=", out_ref(u_enc, "URL Encoded Text")),
            WFHTTPMethod="POST", Advanced=True, ShowHeaders=True, WFHTTPHeaders=auth_header,
            WFHTTPBodyType="File", WFRequestVariable=attach(out_ref(u_body, "Text"))),
     # Server returns {message} on success; anything else (401 text, {error}) is shown raw

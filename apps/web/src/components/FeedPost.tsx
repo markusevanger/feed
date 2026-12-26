@@ -19,6 +19,7 @@ export const POST_PROJECTION = `{
   _rev,
   title,
   slug,
+  city,
   people[]->{ _id, name, instagram, website },
   media[]{
     _key,

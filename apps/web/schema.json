@@ -484,6 +484,13 @@
         },
         "optional": false
       },
+      "city": {
+        "type": "objectAttribute",
+        "value": {
+          "type": "string"
+        },
+        "optional": true
+      },
       "people": {
         "type": "objectAttribute",
         "value": {

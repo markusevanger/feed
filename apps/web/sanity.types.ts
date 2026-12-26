@@ -96,6 +96,7 @@ export type Post = {
   _rev: string;
   title: string;
   slug: Slug;
+  city?: string;
   people?: Array<
     {
       _key: string;
