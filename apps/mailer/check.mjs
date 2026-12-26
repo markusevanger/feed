@@ -60,7 +60,7 @@ try {
   await signUp("a@example.com");
   assert.equal((await mails()).length, 0, "asking again right away sends nothing");
 
-  posts = [{ _id: "p1", title: "Hei & <hå>", slug: "hei", image: "https://cdn.markusevanger.no/a.jpg" }];
+  posts = [{ _id: "p1", title: "Hei & <hå>", slug: "hei" }];
   await tick();
   assert.equal((await mails()).length, 0, "nothing before confirming");
 
@@ -79,7 +79,7 @@ try {
   assert.match(already[0], /avmeld/);
   assert.notEqual(sql("SELECT confirmed_at FROM subscriber")[0].confirmed_at, null, "still on the list");
 
-  posts.push({ _id: "p2", title: "Dag to", slug: "dag-to", image: null });
+  posts.push({ _id: "p2", title: "Dag to", slug: "dag-to" });
   await tick();
   const sent = await mails();
   assert.equal(sent.length, 1, "one email");
@@ -102,7 +102,7 @@ try {
   sql(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<50) INSERT INTO subscriber SELECT 'p'||i||'@example.com','t'||i,1,1 FROM n`);
   sql(`INSERT INTO subscriber VALUES ('late@example.com','late',${Date.now()},NULL)`);
   assert.equal((await post("/bekreft?t=late", {})).status, 410, "number 51 doesn't fit");
-  posts.push({ _id: "p3", title: "Dag tre", slug: "dag-tre", image: null });
+  posts.push({ _id: "p3", title: "Dag tre", slug: "dag-tre" });
   await tick();
   assert.equal((await mails()).length, 50, "all fifty get one");
   console.log("ok");

@@ -13,7 +13,7 @@ interface Env {
   TURNSTILE_SITEKEY: string;
   TURNSTILE_SECRET: string;
 }
-interface Post { _id: string; title: string; slug: string; image: string | null }
+interface Post { _id: string; title: string; slug: string }
 
 const FROM = { email: "hei@feed.markusevanger.no", name: "Markus" };
 const MAX_PEOPLE = 50;
@@ -84,7 +84,18 @@ const FACES = {
  _  / /
 (_)/_/
 `,
+  // A bell, for new posts
+  bell: String.raw`
+     _
+   _( )_
+  /     \
+ |       |
+ |       |
+/_________\
+    (_)
+`,
 };
+const FACE_STYLE = "margin:0 0 24px;font:14px/1.2 Menlo,Consolas,monospace";
 const face = (name: keyof typeof FACES) => esc(FACES[name].slice(1, -1));
 
 function page(name: keyof typeof FACES, title: string, body: string, status = 200) {
@@ -193,7 +204,7 @@ export default {
           to: email,
           subject: already ? "Du er allerede med" : "Få varsel om nye poster?",
           text: `${label}: ${link}\n`,
-          html: layout(`<pre aria-hidden="true" style="margin:0 0 24px;font:14px/1.2 Menlo,Consolas,monospace">${face(already ? "grin" : "happy")}</pre><a href="${link}" style="color:#111;font-weight:600">${label}</a>`),
+          html: layout(`<pre aria-hidden="true" style="${FACE_STYLE}">${face(already ? "grin" : "happy")}</pre><a href="${link}" style="color:#111;font-weight:600">${label}</a>`),
         });
       } catch (error) {
         console.error("Sign-up email failed", (error as { code?: string }).code, (error as Error).message);
@@ -219,7 +230,7 @@ export default {
 async function queueNewPosts(env: Env, now: number) {
   // By when it was shared, not the date on it. Edited older posts are in `announced` already. Without a token only published posts come back
   const query = `*[_type == "post" && defined(slug.current) && _updatedAt > $since] | order(_createdAt asc) {
-    _id, title, "slug": slug.current, "image": media[mediaType == "image" && defined(url)][0].url }`;
+    _id, title, "slug": slug.current }`;
   const params = new URLSearchParams({ query, $since: JSON.stringify(new Date(now - 3 * DAY).toISOString()) });
   const response = await fetch(`${env.SANITY}/v2024-03-03/data/query/production?${params}`);
   if (!response.ok) throw new Error(`Sanity answered ${response.status}`);
@@ -258,17 +269,16 @@ async function sendOutbox(env: Env) {
 function postEmail(env: Env, to: string, token: string, posts: Post[]) {
   const unsubscribe = `${env.MAILER}/avmeld?t=${token}`;
   const link = (p: Post) => `${env.SITE}/live#post-${encodeURIComponent(p.slug)}`;
-  // Through the site's image resizer: the originals are several MB
-  const image = (url: string) => `${env.SITE}/_next/image?url=${encodeURIComponent(url)}&w=1080&q=75`;
   return {
     from: FROM,
     to,
     subject: posts.length === 1 ? posts[0].title : `${posts.length} nye poster: ${posts[posts.length - 1].title}`,
-    text: `${posts.map((p) => `${p.title}\n${link(p)}`).join("\n\n")}\n\n--\nMeld deg av: ${unsubscribe}\n`,
+    text: `${posts.map((p) => `${p.title}\n${link(p)}`).join("\n\n")}\n\n--\nMeld meg av: ${unsubscribe}\n`,
+    // No pictures: with one, Gmail files it under Promotions
     html: layout(
-      posts.map((p) => `<p style="margin:0 0 32px"><a href="${esc(link(p))}" style="color:#111;font-size:18px;font-weight:600">${esc(p.title)}${
-        p.image ? `<br><img src="${esc(image(p.image))}" alt="" width="520" style="display:block;width:100%;height:auto;margin-top:12px;border-radius:8px">` : ""
-      }</a></p>`).join("") + `<p style="color:#777;font-size:13px"><a href="${unsubscribe}" style="color:#777">Meld deg av</a></p>`
+      `<pre aria-hidden="true" style="${FACE_STYLE}">${face("bell")}</pre>` +
+      posts.map((p) => `<p style="margin:0 0 24px">${esc(p.title)}<br><a href="${esc(link(p))}" style="color:#111;font-weight:600">Se posten</a></p>`).join("") +
+      `<p style="font-size:13px"><a href="${unsubscribe}" style="color:#777">Meld meg av</a></p>`
     ),
     headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
   };
