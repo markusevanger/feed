@@ -48,7 +48,7 @@ export function tripFrom({ stops, zones, demoTitles }: TripPlan) {
     const same = (place: Place) => place.name.toLowerCase() === name.toLowerCase();
     const i = reached.findLastIndex(same);
     if (i >= 0) return reached.slice(0, i + 1);
-    // Not on the plan ("Chengdu → Chongqing"): the globe stays where the date puts it
+    // Not on the plan: the globe stays where the date puts it
     const place = stops.find(same) ?? { ...reached[reached.length - 1], name };
     return [...reached.slice(0, -1), { name: place.name, lat: place.lat, lon: place.lon }];
   };

@@ -1,7 +1,9 @@
 """Generate the "Post to feed" iOS share-sheet shortcut as an unsigned plist.
 
-Usage: python3 make_shortcut.py <out.shortcut>   (then: shortcuts sign -i <out> -o "Post to feed.shortcut")
+Usage: python3 make_shortcut.py <out.shortcut>   (then: shortcuts sign -i <out> -o "Trip post.shortcut")
 """
+import json
+import pathlib
 import plistlib
 import sys
 import uuid
@@ -11,7 +13,7 @@ OBJ = "\ufffc"  # object replacement char marking where a variable sits inside t
 out = sys.argv[1]
 UPLOAD_URL = "https://cdn.markusevanger.no/upload"
 SHARE_URL = "https://feed.markusevanger.no/api/share"
-NAME = "Post to feed"
+NAME = "Trip post"
 
 
 def uid():
@@ -57,7 +59,12 @@ auth_header = dictionary([
 u_key, u_title, u_imgs, u_conv, u_upload, u_combined, u_body, u_enc, u_share, u_msg = (uid() for _ in range(10))
 loop, branch, menu, done = uid(), uid(), uid(), uid()
 u_newest, u_created, u_date, u_iso = uid(), uid(), uid(), uid()
-u_city, u_cityenc = uid(), uid()
+u_cities, u_city, u_cityval, u_cityenc = uid(), uid(), uid(), uid()
+
+# The cities, in order. From the private plan: this repo is public
+AUTO = "Automatic"
+plan = json.loads((pathlib.Path(__file__).parents[2] / ".private/trip.json").read_text())
+cities = list(dict.fromkeys(stop["name"] for stop in plan["stops"]))
 
 
 def set_text(var, value):
@@ -67,14 +74,17 @@ def set_text(var, value):
 
 
 actions = [
-    # Paste the MEDIA_API_KEY into this block after importing
-    action("gettext", UUID=u_key, WFTextActionText="PASTE KEY HERE"),
+    # The MEDIA_API_KEY: asked for on import (WFWorkflowImportQuestions)
+    action("gettext", UUID=u_key, WFTextActionText=""),
     action("setvariable", WFVariableName="APIKey", WFInput=attach(out_ref(u_key, "Text"))),
     action("ask", UUID=u_title, WFAskActionPrompt="Post title", WFInputType="Text", WFAllowsMultilineText=False),
     action("setvariable", WFVariableName="Title", WFInput=attach(out_ref(u_title, "Provided Input"))),
-    # Which email on /live it goes in, e.g. "Chengdu → Chongqing". Empty: by the date
-    action("ask", UUID=u_city, WFAskActionPrompt="City (empty = automatic)", WFInputType="Text", WFAllowsMultilineText=False),
-    action("urlencode", UUID=u_cityenc, WFInput=text(out_ref(u_city, "Provided Input")), WFEncodeMode="Encode"),
+    # Which email on /live it goes in. Automatic: by the date
+    action("list", UUID=u_cities, WFItems=[AUTO, *cities]),
+    action("choosefromlist", UUID=u_city, WFInput=attach(out_ref(u_cities, "List")), WFChooseFromListActionPrompt="City"),
+    action("text.replace", UUID=u_cityval, WFInput=text(out_ref(u_city, "Chosen Item")),
+           WFReplaceTextFind=AUTO, WFReplaceTextReplace=""),
+    action("urlencode", UUID=u_cityenc, WFInput=text(out_ref(u_cityval, "Updated Text")), WFEncodeMode="Encode"),
     # Post date, prefilled with the newest shared item's date; it orders the feed (server: ?date=)
     action("filter.files", UUID=u_newest, WFContentItemInputParameter=attach({"Type": "ExtensionInput"}),
            WFContentItemSortProperty="Creation Date", WFContentItemSortOrder="Latest First",
@@ -150,7 +160,10 @@ workflow = {
     "WFWorkflowInputContentItemClasses": ["WFImageContentItem", "WFPhotoMediaContentItem", "WFAVAssetContentItem"],
     "WFWorkflowHasShortcutInputVariables": True,
     "WFWorkflowOutputContentItemClasses": [],
-    "WFWorkflowImportQuestions": [],
+    "WFWorkflowImportQuestions": [{"ActionIndex": 0, "Category": "Parameter", "ParameterKey": "WFTextActionText", "DefaultValue": "",
+                                   "Text": "Paste the key: the top Text block in your old shortcut"}],
+    # Started by Siri or from the Home Screen: pick the photos
+    "WFWorkflowNoInputBehavior": {"Name": "WFWorkflowNoInputBehaviorAskForInput", "Parameters": {"ItemClass": "WFPhotoMediaContentItem"}},
     "WFWorkflowActions": actions,
 }
 

@@ -26,7 +26,7 @@ export const postType = defineType({
     defineField({
       name: 'city',
       title: 'City (live)',
-      description: 'Which email on /live this post goes in, e.g. "Chengdu" or "Chengdu → Chongqing". Empty: the city we were in on the date',
+      description: 'Which email on /live this post goes in, e.g. "Chengdu". Empty: the city we were in on the date',
       type: 'string',
       validation: (Rule) => Rule.max(60),
     }),
