@@ -29,7 +29,7 @@ export const revalidate = 3600;
 
 const LIVE_QUERY = `*[_type == "post" && _createdAt >= $start && _createdAt < $end] | order(_createdAt desc) ${POST_PROJECTION}`;
 
-const DEMO_AT = Date.parse("2026-12-30T20:00:00Z"); // the first evening: one demo post is out. ?at=2027-01-28T14:30:00Z: all
+const DEMO_AT = Date.parse("2026-12-30T20:00:00Z"); // before the first post: only the welcome email. ?at=2027-01-28T14:30:00Z: all
 
 /**
  * Local dev only, while there are no trip posts yet: one post a day, in the evening,
@@ -40,13 +40,12 @@ async function demoPosts(trip: Trip): Promise<PostWithMedia[]> {
     `*[_type == "post" && count(media) > 0] | order(_createdAt desc)[0...${trip.stops.length}] ${POST_PROJECTION}`
   );
   if (!recent.length) return [];
-  // The departure day too: 30 posts, as many as the trip can give
-  const days = [{ stop: trip.stops[0], date: "2026-12-30" }, ...trip.stops.flatMap((stop) => {
+  const days = trip.stops.flatMap((stop) => {
     const dates: string[] = [];
     for (let t = Date.parse(stop.arrive); t < Date.parse(stop.depart); t += 86400e3)
       dates.push(new Date(t).toISOString().slice(0, 10));
     return dates.map((date) => ({ stop, date }));
-  })];
+  });
   return days.map(({ stop, date }, i) => {
     const post = recent[i % recent.length];
     return {
@@ -54,7 +53,7 @@ async function demoPosts(trip: Trip): Promise<PostWithMedia[]> {
       _id: `demo-${i}`,
       slug: { _type: "slug" as const, current: `demo-${i}` },
       _createdAt: `${date}T14:00:00Z`,
-      title: trip.demoTitles[i],
+      title: trip.demoTitles[i + 1], // the first is for the day we leave
       media: (post.media ?? []).slice(0, 5).map((m) =>
         m.location ? { ...m, location: { ...m.location, lat: stop.lat, lon: stop.lon } } : m
       ),
@@ -85,8 +84,8 @@ export default async function LivePage() {
       slug: post.slug.current,
       title: post.title ?? "",
       date: post._createdAt,
-      day: trip.dateLabel(date),
-      ...trip.stayOf(date, post.city),
+      day: trip.dayNumber(date),
+      places: trip.placesOf(date, post.city),
       content: <FeedPost key={post._id} post={post} meta={trip.dateLabel(date)} />,
     }];
   });

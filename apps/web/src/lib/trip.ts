@@ -35,10 +35,10 @@ export function tripFrom({ stops, zones, demoTitles }: TripPlan) {
   const zoneAt = (d: Date) => zones.findLast((z) => Date.parse(z.from) <= d.getTime())?.zone ?? "Europe/Oslo";
 
   /**
-   * Which stay a post belongs to, and its place, last, after those we had been to by then.
+   * Where a post is from, last, after the places we had been to by then.
    * `city` on the post decides, else the date does: the last place we had arrived at (the first one always counts).
    */
-  const stayOf = (date: Date, city?: string | null): { stay: string; places: Place[] } => {
+  const placesOf = (date: Date, city?: string | null): Place[] => {
     const reached = (s: TripPlan["stops"][number]) => !s.reachedAt || Date.parse(s.reachedAt) <= date.getTime();
     const day = Date.parse(date.toLocaleDateString("sv-SE", { timeZone: zoneAt(date) }));
     // A city we visit twice: the stay nearest in time
@@ -50,14 +50,17 @@ export function tripFrom({ stops, zones, demoTitles }: TripPlan) {
       .filter(({ s }) => s.name.toLowerCase() === name?.toLowerCase())
       .sort((a, b) => daysOff(a.s) - daysOff(b.s))[0];
     const i = match?.i ?? last;
-    // Not on the plan: its own email, and the globe stays where the date puts it
+    // Not on the plan: the globe stays where the date puts it
     const other = name && !match ? name : null;
-    return {
-      stay: other ?? String(i),
-      // Never the places between, if it's a city we haven't come to yet: they would be out before we are there
-      places: [...stops.slice(0, i).filter(reached), { ...stops[i], name: other ?? stops[i].name }]
-        .map(({ name, lat, lon }) => ({ name, lat, lon })),
-    };
+    // Never the places between, if it's a city we haven't come to yet: they would be out before we are there
+    return [...stops.slice(0, i).filter(reached), { ...stops[i], name: other ?? stops[i].name }]
+      .map(({ name, lat, lon }) => ({ name, lat, lon }));
+  };
+
+  /** Days since we left, by the calendar where we are: 0 is the day of departure. */
+  const dayNumber = (d: Date) => {
+    const calendarDay = (at: Date) => Date.parse(at.toLocaleDateString("sv-SE", { timeZone: zoneAt(at) }));
+    return Math.round((calendarDay(d) - calendarDay(LIVE_START)) / 86400e3);
   };
 
   /** Short Norwegian date where we are, e.g. "7. jan." */
@@ -75,5 +78,5 @@ export function tripFrom({ stops, zones, demoTitles }: TripPlan) {
     return null;
   };
 
-  return { stops, demoTitles, stayOf, dateLabel, moment };
+  return { stops, demoTitles, placesOf, dayNumber, dateLabel, moment };
 }

@@ -123,7 +123,7 @@ actions = [
     action("conditional", GroupingIdentifier=tested, WFControlFlowMode=2, UUID=uid()),
     action("ask", UUID=u_title, WFAskActionPrompt="Post title", WFInputType="Text", WFAllowsMultilineText=False),
     action("setvariable", WFVariableName="Title", WFInput=attach(out_ref(u_title, "Provided Input"))),
-    # Which email on /live it goes in. Automatic: by the date
+    # Where it's from, shown on /live. Automatic: by the date
     action("list", UUID=u_cities, WFItems=[AUTO, *cities]),
     action("choosefromlist", UUID=u_city, WFInput=attach(out_ref(u_cities, "List")), WFChooseFromListActionPrompt="City"),
     action("text.replace", UUID=u_cityval, WFInput=text(out_ref(u_city, "Chosen Item")),

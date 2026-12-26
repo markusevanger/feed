@@ -11,7 +11,7 @@ import { getTrip } from '@/lib/trip';
 // Body: { "title": string, "media": UploadResponse[], "publish"?: boolean, "date"?: string, "city"?: string }
 //   or: a bare UploadResponse[] with ?title=...&publish=true&date=...&city=... in the query string
 //       (easier to build in Shortcuts, and no JSON escaping of the title).
-// city: which email on /live it goes in, free text. Empty: the city we were in on the date.
+// city: where it's from, shown on /live, free text. Empty: the city we were in on the date.
 // Creates a draft unless publish is true, so it can be reviewed in the Studio first.
 // date (ISO 8601) becomes the post's _createdAt, which orders the feed. Without it the newest
 // EXIF date in the post is used, so a trip lands where it happened instead of at upload time.

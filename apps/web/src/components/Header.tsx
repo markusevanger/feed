@@ -62,46 +62,49 @@ export default function Header() {
   }, [charIndex]);
 
   return (
-    <header
-      className={`fixed top-0 left-0 right-0 z-50 [view-transition-name:site-header] bg-background/80 backdrop-blur-sm transition-transform duration-300 ${
-        isVisible ? "translate-y-0" : "-translate-y-full"
-      }`}
-    >
-      <div className="container mx-auto px-4 sm:px-6 py-4 lg:py-5 flex items-center justify-between">
-        <h1 className="flex font-array text-2xl">
-          feed<span className="animate-pulse">_</span>
-        </h1>
-        <div className="flex items-center gap-2">
-          {charIndex > 0 && (
-            <span
-              className="font-array text-xl text-foreground"
-              style={{ display: "inline-flex" }}
+    // Takes no room, and sticks to the top once what is above it has scrolled away
+    <div className="sticky top-0 z-50 h-0">
+      <header
+        className={`absolute inset-x-0 top-0 [view-transition-name:site-header] bg-background/80 backdrop-blur-sm transition-transform duration-300 ${
+          isVisible ? "translate-y-0" : "-translate-y-full"
+        }`}
+      >
+        <div className="container mx-auto px-4 sm:px-6 py-4 lg:py-5 flex items-center justify-between">
+          <h1 className="flex font-array text-2xl">
+            feed<span className="animate-pulse">_</span>
+          </h1>
+          <div className="flex items-center gap-2">
+            {charIndex > 0 && (
+              <span
+                className="font-array text-xl text-foreground"
+                style={{ display: "inline-flex" }}
+              >
+                {MESSAGE_CHARS.slice(0, charIndex).map((char, i) => (
+                  <span
+                    key={i}
+                    className="inline-block"
+                    style={{
+                      animation: i === charIndex - 1 && isAnimating
+                        ? "heartIn 0.3s ease-out forwards"
+                        : undefined,
+                    }}
+                  >
+                    {char}
+                  </span>
+                ))}
+              </span>
+            )}
+            <SoundToggle />
+            <button
+              onClick={handleLogoClick}
+              className="cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+              aria-label="Add heart"
             >
-              {MESSAGE_CHARS.slice(0, charIndex).map((char, i) => (
-                <span
-                  key={i}
-                  className="inline-block"
-                  style={{
-                    animation: i === charIndex - 1 && isAnimating
-                      ? "heartIn 0.3s ease-out forwards"
-                      : undefined,
-                  }}
-                >
-                  {char}
-                </span>
-              ))}
-            </span>
-          )}
-          <SoundToggle />
-          <button
-            onClick={handleLogoClick}
-            className="cursor-pointer hover:scale-105 active:scale-95 transition-transform"
-            aria-label="Add heart"
-          >
-            <MobiusStripLogo className="h-8 w-auto" />
-          </button>
+              <MobiusStripLogo className="h-8 w-auto" />
+            </button>
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </div>
   );
 }
