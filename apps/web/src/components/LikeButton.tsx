@@ -29,9 +29,9 @@ export default function LikeButton({ url }: { url: string }) {
       onClick={onClick}
       aria-pressed={isLiked}
       aria-label={count ? `Lik, ${count} så langt` : "Lik"}
-      className="group/like absolute top-0 right-0 z-40 flex min-h-11 min-w-11 cursor-pointer touch-manipulation select-none items-start justify-end p-2 focus:outline-none"
+      className="group/like absolute top-0 right-0 z-40 flex min-h-[44px] min-w-[44px] cursor-pointer touch-manipulation select-none items-start justify-end p-2 focus:outline-none"
     >
-      <span className="flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 font-mono text-xs text-secondary-foreground group-focus-visible/like:ring-2 group-focus-visible/like:ring-ring">
+      <span className="flex items-center gap-1.5 rounded-md bg-secondary p-1.5 font-mono text-xs text-secondary-foreground group-focus-visible/like:ring-2 group-focus-visible/like:ring-ring">
         <span ref={heartRef} aria-hidden className="relative grid size-4 place-items-center text-base leading-none">
           {/* Traced from Apple's heart emoji, so the red one fills it edge to edge */}
           <svg
@@ -52,7 +52,7 @@ export default function LikeButton({ url }: { url: string }) {
             ❤️
           </span>
         </span>
-        {count > 0 && <span className="tabular-nums">{count}</span>}
+        {count > 0 && <span className="pr-0.5 leading-none tabular-nums">{count}</span>}
       </span>
     </button>
   );
