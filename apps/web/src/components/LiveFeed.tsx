@@ -4,6 +4,7 @@ import PostFilterBadges from "@/components/PostFilterBadges";
 import PostGlobe from "@/components/PostGlobe";
 import { livePhase, type LivePhase } from "@/lib/live";
 import { uiSound } from "@/lib/sounds";
+import { track } from "@/lib/track";
 import { ArrowDownUp, ArrowRight, ArrowLeft, Mail, RotateCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
@@ -163,6 +164,12 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
   const readJson = useSyncExternalStore(onRead, getRead, () => null); // null: the server can't know
   const readSlugs = useMemo(() => readJson === null ? null : new Set(parseRead(readJson)), [readJson]);
 
+  // Opening an email only changes the hash, which Umami doesn't count as a page view
+  const openCity = email?.city;
+  useEffect(() => {
+    if (openCity) track("email-open", { city: openCity, slug });
+  }, [slug, openCity]);
+
   const inboxScroll = useRef<number | null>(null);
   useEffect(() => {
     // Back in the inbox: where you left it
@@ -198,6 +205,7 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
           <button
             type="button"
             onClick={() => {
+              track("email-unread", { city: email.city });
               markUnread(email);
               window.location.hash = "";
             }}
@@ -228,6 +236,7 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
                     // Scrolls within the email: the address stays, so back leads to the inbox
                     e.preventDefault();
                     uiSound("open");
+                    track("post-jump", { slug: p.slug });
                     document.getElementById(`post-${p.slug}`)?.scrollIntoView({ behavior: "smooth" });
                   }}
                   className="group grid grid-cols-[5.5rem_1fr] items-baseline py-1.5"
@@ -253,7 +262,7 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
   const unreadCount = emails.filter(isUnread).length;
   // In the empty inbox, or under the list
   const reminder = (
-    <form action={MAILER} method="post" className="flex w-full max-w-xs items-center border-b font-mono transition-colors focus-within:border-foreground">
+    <form action={MAILER} method="post" onSubmit={() => track("newsletter-signup")} className="flex w-full max-w-xs items-center border-b font-mono transition-colors focus-within:border-foreground">
       <input
         type="email"
         name="email"
@@ -283,6 +292,7 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
             aria-busy={refreshing}
             onClick={(e) => {
               uiSound("toggle");
+              track("inbox-refresh");
               // A full turn even when it's done at once, and on until it is
               if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
                 e.currentTarget.firstElementChild?.animate({ rotate: ["0deg", "360deg"] }, { duration: 600, easing: "ease-in-out" });
@@ -296,7 +306,7 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
             <button
               type="button"
               aria-label={`Sortering: ${oldestFirst ? "eldste" : "nyeste"} først. Bytt rekkefølge`}
-              onClick={() => { uiSound("toggle"); setOldestFirst((v) => !v); }}
+              onClick={() => { uiSound("toggle"); track("inbox-sort", { order: oldestFirst ? "newest" : "oldest" }); setOldestFirst((v) => !v); }}
               className={BUTTON}
             >
               <ArrowDownUp className="size-4" aria-hidden /> {oldestFirst ? "eldste først" : "nyeste først"}
@@ -330,7 +340,7 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
                     type="button"
                     title="Marker som ulest"
                     aria-label={`Marker ${city} som ulest`}
-                    onClick={() => { uiSound("toggle"); markUnread(email); }}
+                    onClick={() => { uiSound("toggle"); track("email-unread", { city }); markUnread(email); }}
                     className="absolute top-1 left-0 cursor-pointer p-3 text-muted-foreground transition-colors hover:text-foreground"
                   >
                     <Mail className="size-4" aria-hidden />

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Camera, ChevronUp, Clock, MapPin, X } from "lucide-react";
 import { SelfHostedMedia } from "./FeedMedia";
+import { likeKey } from "@/lib/likes";
+import { track } from "@/lib/track";
 import { cn } from "@/lib/utils";
 
 interface MetadataDialogProps {
@@ -26,7 +28,10 @@ export default function MetadataDialog({ media, createdAt }: MetadataDialogProps
           ? "bottom-2 left-4 right-4 px-4 py-3 rounded-lg"
           : "bottom-2 left-4 px-2.5 py-0.5 rounded-md opacity-75 hover:opacity-100 whitespace-nowrap"
       )}
-      onClick={() => setExpanded(!expanded)}
+      onClick={() => {
+        if (!expanded) track("metadata-open", { file: likeKey(media.url ?? "") });
+        setExpanded(!expanded);
+      }}
     >
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center">

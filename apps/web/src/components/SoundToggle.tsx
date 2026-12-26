@@ -1,6 +1,7 @@
 "use client";
 
 import { isSoundOn, onSoundChange, setSoundOff, uiSound, wakeSound } from "@/lib/sounds";
+import { track } from "@/lib/track";
 import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useSyncExternalStore } from "react";
 
@@ -46,6 +47,7 @@ export default function SoundToggle() {
       aria-label={on ? "Slå av lyd" : "Slå på lyd"}
       onClick={() => {
         setSoundOff(on);
+        track(on ? "sound-off" : "sound-on");
         uiSound("toggle"); // only heard when turning on
       }}
       className="cursor-pointer p-3 text-muted-foreground transition-colors hover:text-foreground"

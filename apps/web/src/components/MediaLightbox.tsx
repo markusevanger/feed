@@ -5,6 +5,8 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import Image from "next/image"
 import { uiSound } from "@/lib/sounds"
+import { track } from "@/lib/track"
+import { likeKey } from "@/lib/likes"
 import { cn } from "@/lib/utils"
 import { VideoControls, useVideoControls } from "./ui/VideoControls"
 
@@ -68,6 +70,7 @@ export function MediaLightbox(props: MediaLightboxProps) {
 
   const handleOpen = () => {
     uiSound("open")
+    track("media-open", { type: props.type, file: likeKey(props.src) })
     setTransform(calculateTransform())
     setIsAnimating(true)
 
@@ -227,8 +230,8 @@ function LightboxVideo({ videoRef, src, mimeType, onLoadedMetadata }: LightboxVi
         isMuted={controls.isMuted}
         currentTime={controls.currentTime}
         duration={controls.duration}
-        onPlayPause={controls.togglePlay}
-        onMuteToggle={controls.toggleMute}
+        onPlayPause={() => { track(controls.isPlaying ? "video-pause" : "video-play", { file: likeKey(src) }); controls.togglePlay() }}
+        onMuteToggle={() => { track(controls.isMuted ? "video-unmute" : "video-mute", { file: likeKey(src) }); controls.toggleMute() }}
         onSeek={controls.seek}
         showVolumeSlider={true}
         className="rounded-b-lg"

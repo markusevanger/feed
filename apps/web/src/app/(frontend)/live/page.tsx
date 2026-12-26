@@ -92,7 +92,7 @@ export default async function LivePage() {
   });
 
   const link = "underline underline-offset-4 hover:text-foreground transition-colors";
-  const noahLink = <a href={noahHref} target="_blank" rel="noopener noreferrer" className={link}>@noahnikolaj</a>;
+  const noahLink = <a href={noahHref} data-umami-event="person-link" data-umami-event-person="@noahnikolaj" target="_blank" rel="noopener noreferrer" className={link}>@noahnikolaj</a>;
   const archive = <>Er du på jakt etter tidligere poster, kan du se de <Link href="/archive" className={link}>her</Link>.</>;
   const introClass = "max-w-3xl font-array text-xl lg:text-2xl leading-relaxed mb-12 lg:mb-16";
 

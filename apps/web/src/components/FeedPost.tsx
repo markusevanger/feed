@@ -83,6 +83,8 @@ export default function FeedPost({ post, meta }: { post: PostWithMedia; meta?: s
                     href={person.href}
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-umami-event="person-link"
+                    data-umami-event-person={person.label}
                     className="feed-tag font-mono text-xs text-muted-foreground hover:text-foreground transition-colors"
                     style={organic.tags[k]}
                   >

@@ -46,6 +46,8 @@ export default function HeroSection({ heroContent, posts }: HeroSectionProps) {
                   link: ({ children, value }) => (
                     <a
                       href={value?.href}
+                      data-umami-event={value?.href?.startsWith("http") ? "outbound-link" : undefined}
+                      data-umami-event-url={value?.href}
                       className="underline underline-offset-4 hover:text-foreground transition-colors"
                       target={value?.href?.startsWith("http") ? "_blank" : undefined}
                       rel={value?.href?.startsWith("http") ? "noopener noreferrer" : undefined}
@@ -69,6 +71,8 @@ export default function HeroSection({ heroContent, posts }: HeroSectionProps) {
               <a key={post._id} href={`#post-${post.slug}`}>
                 <Badge
                   variant="outline"
+                  data-umami-event="post-jump"
+                  data-umami-event-slug={post.slug}
                   className="cursor-pointer rounded-full px-3 py-1 text-xs hover:bg-primary hover:text-primary-foreground transition-colors"
                 >
                   {post.title || "Untitled"}

@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import GlobeSection from "@/components/GlobeSection";
 import { useHeroGlobe } from "@/contexts/HeroGlobeContext";
 import { uiSound } from "@/lib/sounds";
+import { track } from "@/lib/track";
 import { ArrowUp, Home, Menu, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -74,6 +75,7 @@ export default function PostFilterBadges({ posts, position, globeLocations }: Po
 
   const scrollToPost = useCallback((slug: string | null) => {
     uiSound(slug === null ? "back" : "open");
+    track("post-jump", { slug: slug ?? "top" });
     if (slug === null) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
@@ -193,7 +195,7 @@ export default function PostFilterBadges({ posts, position, globeLocations }: Po
           <Badge
             variant="outline"
             className="cursor-pointer rounded-full px-2 py-1 text-xs shrink-0 transition-colors"
-            onClick={() => { uiSound("toggle"); setMobileMenuOpen(!mobileMenuOpen); }}
+            onClick={() => { uiSound("toggle"); if (!mobileMenuOpen) track("menu-open"); setMobileMenuOpen(!mobileMenuOpen); }}
           >
             {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
           </Badge>

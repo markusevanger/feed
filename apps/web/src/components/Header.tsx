@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import MobiusStripLogo from "./MobiusStripLogo";
 import SoundToggle from "./SoundToggle";
+import { track } from "@/lib/track";
 
 const MESSAGE_CHARS = "<33333by<3markus<333333no<3please<3stop<3this<3will overflow!!!!asdfqwerzxcvwhydoesthisexist_________okay_tired_yet?".split("");
 
@@ -32,6 +33,7 @@ export default function Header() {
 
   const handleLogoClick = useCallback(() => {
     if (charIndex >= MESSAGE_CHARS.length) return;
+    if (charIndex === 0) track("logo-click"); // once per message, not per letter
     setCharIndex((prev) => prev + 1);
     setIsAnimating(true);
     setTimeout(() => setIsAnimating(false), 300);

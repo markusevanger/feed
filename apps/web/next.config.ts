@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
     agentUpgrade: false,
   },
   allowedDevOrigins: ['work.sunfish-ide.ts.net'],
+  // Umami, first-party so ad blockers leave it alone (same as markusevanger.no)
+  rewrites: async () => [
+    { source: "/x/s.js", destination: "https://analytics.markusevanger.no/script.js" },
+    { source: "/x/api/send", destination: "https://analytics.markusevanger.no/api/send" },
+  ],
   images: {
     dangerouslyAllowLocalIP: isDev,
     remotePatterns: [

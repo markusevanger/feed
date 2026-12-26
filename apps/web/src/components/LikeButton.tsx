@@ -2,6 +2,7 @@
 
 import { likeKey, useLike } from "@/lib/likes";
 import { uiSound } from "@/lib/sounds";
+import { track } from "@/lib/track";
 import { cn } from "@/lib/utils";
 import { useRef } from "react";
 
@@ -12,6 +13,7 @@ export default function LikeButton({ url }: { url: string }) {
 
   const onClick = () => {
     toggle();
+    track(isLiked ? "unlike" : "like", { file: likeKey(url) });
     uiSound(isLiked ? "unlike" : "like");
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Restarts on every click, so fast tapping keeps popping

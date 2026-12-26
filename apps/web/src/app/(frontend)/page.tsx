@@ -209,7 +209,7 @@ export default async function Page() {
         <MobiusStripLogo className="h-16 w-auto" />
         <div className="text-sm px-4 py-1 bg-muted rounded-full opacity-60 hover:opacity-100 transition-opacity">
           <p>
-            development and travels by <Link className="underline" href="https://markusevanger.no">markusevanger.no</Link>
+            development and travels by <Link className="underline" href="https://markusevanger.no" data-umami-event="outbound-link" data-umami-event-url="https://markusevanger.no">markusevanger.no</Link>
           </p>
         </div>
       </footer>
