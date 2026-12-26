@@ -86,7 +86,7 @@ export default async function LivePage() {
       title: post.title ?? "",
       date: post._createdAt,
       day: trip.dateLabel(date),
-      places: trip.placesOf(date, post.city),
+      ...trip.stayOf(date, post.city),
       content: <FeedPost key={post._id} post={post} meta={trip.dateLabel(date)} />,
     }];
   });

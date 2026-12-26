@@ -34,12 +34,13 @@ const UnreadDot = () => (
 
 const BUTTON = "inline-flex cursor-pointer items-center gap-2 py-2 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground";
 
-/** `day`: its date where we were. `places`: where we had been by then, the last one is where it's from. */
+/** `day`: its date where we were. `stay`: posts with the same one share an email. `places`: where we had been by then, the last one is where it's from. */
 interface LiveItem {
   slug: string;
   title: string;
   date: string;
   day: string;
+  stay: string;
   places: { name: string; lat: number; lon: number }[];
   content: ReactNode;
 }
@@ -147,11 +148,12 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
   );
 
   // One email per stay (a city we come back to gets two), its posts oldest first
-  const emails: { city: string; posts: LiveItem[] }[] = [];
+  const emails: { stay: string; city: string; posts: LiveItem[] }[] = [];
   for (const post of posts) {
     const city = post.places[post.places.length - 1].name;
-    if (emails.at(-1)?.city === city) emails.at(-1)!.posts.unshift(post);
-    else emails.push({ city, posts: [post] });
+    const email = emails.find((e) => e.stay === post.stay);
+    if (email) email.posts.unshift(post);
+    else emails.push({ stay: post.stay, city, posts: [post] });
   }
   if (oldestFirst) emails.reverse();
 

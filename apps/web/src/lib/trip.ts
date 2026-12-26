@@ -34,23 +34,30 @@ export function tripFrom({ stops, zones, demoTitles }: TripPlan) {
   // The clock follows us: each zone from the moment we land in it
   const zoneAt = (d: Date) => zones.findLast((z) => Date.parse(z.from) <= d.getTime())?.zone ?? "Europe/Oslo";
 
-  /** The places we have arrived at by `now`; the first one always counts. */
-  const reachedPlaces = (now: Date): Place[] =>
-    stops
-      .filter((s) => !s.reachedAt || Date.parse(s.reachedAt) <= now.getTime())
-      .map(({ name, lat, lon }) => ({ name, lat, lon }));
-
-  /** Where a post is from, last, after the places before it. `city` on the post decides, else its date does. */
-  const placesOf = (date: Date, city?: string | null): Place[] => {
-    const reached = reachedPlaces(date);
+  /**
+   * Which stay a post belongs to, and its place, last, after those we had been to by then.
+   * `city` on the post decides, else the date does: the last place we had arrived at (the first one always counts).
+   */
+  const stayOf = (date: Date, city?: string | null): { stay: string; places: Place[] } => {
+    const reached = (s: TripPlan["stops"][number]) => !s.reachedAt || Date.parse(s.reachedAt) <= date.getTime();
+    const day = Date.parse(date.toLocaleDateString("sv-SE", { timeZone: zoneAt(date) }));
+    // A city we visit twice: the stay nearest in time
+    const daysOff = (s: TripPlan["stops"][number]) => Math.max(Date.parse(s.arrive) - day, day - Date.parse(s.depart), 0);
     const name = city?.trim();
-    if (!name) return reached;
-    const same = (place: Place) => place.name.toLowerCase() === name.toLowerCase();
-    const i = reached.findLastIndex(same);
-    if (i >= 0) return reached.slice(0, i + 1);
-    // Not on the plan: the globe stays where the date puts it
-    const place = stops.find(same) ?? { ...reached[reached.length - 1], name };
-    return [...reached.slice(0, -1), { name: place.name, lat: place.lat, lon: place.lon }];
+    const last = stops.findLastIndex(reached);
+    const match = stops
+      .map((s, i) => ({ s, i }))
+      .filter(({ s }) => s.name.toLowerCase() === name?.toLowerCase())
+      .sort((a, b) => daysOff(a.s) - daysOff(b.s))[0];
+    const i = match?.i ?? last;
+    // Not on the plan: its own email, and the globe stays where the date puts it
+    const other = name && !match ? name : null;
+    return {
+      stay: other ?? String(i),
+      // Never the places between, if it's a city we haven't come to yet: they would be out before we are there
+      places: [...stops.slice(0, i).filter(reached), { ...stops[i], name: other ?? stops[i].name }]
+        .map(({ name, lat, lon }) => ({ name, lat, lon })),
+    };
   };
 
   /** Short Norwegian date where we are, e.g. "7. jan." */
@@ -68,5 +75,5 @@ export function tripFrom({ stops, zones, demoTitles }: TripPlan) {
     return null;
   };
 
-  return { stops, demoTitles, placesOf, dateLabel, moment };
+  return { stops, demoTitles, stayOf, dateLabel, moment };
 }
