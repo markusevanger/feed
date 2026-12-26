@@ -1,0 +1,16 @@
+{
+  "name": "@feed/mailer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply feed-mailer --local && wrangler dev",
+    "check": "node check.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "typescript": "^6.0.3",
+    "wrangler": "^4.177.0"
+  }
+}

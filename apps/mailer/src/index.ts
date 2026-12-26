@@ -1,0 +1,200 @@
+/**
+ * New posts from /live by email, for at most 50 people.
+ * The form on /live posts here -> bot check -> confirmation email -> one email an evening when there are new posts.
+ */
+interface Env {
+  DB: D1Database;
+  EMAIL: SendEmail;
+  LIMIT: RateLimit;
+  SENDING: string;
+  SITE: string;
+  MAILER: string;
+  SANITY: string;
+  TURNSTILE_SITEKEY: string;
+  TURNSTILE_SECRET: string;
+}
+interface Post { _id: string; title: string; slug: string; image: string | null }
+
+const FROM = { email: "hei@feed.markusevanger.no", name: "Markus" };
+const MAX_PEOPLE = 50;
+const MAX_TRIES = 3;
+const DAY = 86400e3;
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+function page(title: string, body: string, status = 200) {
+  return new Response(
+    `<!doctype html><html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex">
+<title>${esc(title)}</title><style>
+body{background:#0a0a0a;color:#fafafa;font:16px/1.6 system-ui,sans-serif;max-width:32rem;margin:20vh auto;padding:0 1.5rem}
+h1{font-size:1.5rem;font-weight:600}a{color:inherit;text-underline-offset:4px}p{color:#a1a1a1}
+button{font:inherit;color:#0a0a0a;background:#fafafa;border:0;border-radius:.5rem;padding:.6rem 1.2rem;cursor:pointer}
+</style><h1>${esc(title)}</h1>${body}</html>`,
+    {
+      status,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "referrer-policy": "no-referrer", // the links have a token in them
+        "x-frame-options": "DENY",
+      },
+    }
+  );
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const back = `<p><a href="${env.SITE}/live">tilbake til feed</a></p>`;
+    const token = url.searchParams.get("t") ?? "";
+    const route = `${request.method} ${url.pathname}`;
+
+    // These always work, also when sending is off
+    if (url.pathname === "/avmeld" && token) {
+      // Mail apps with their own unsubscribe button POST here too. Not on GET: mail scanners open links
+      if (request.method === "POST") {
+        await env.DB.prepare("DELETE FROM subscriber WHERE token = ?").bind(token).run();
+        return page("Du er meldt av", `<p>Adressen din er slettet.</p>${back}`);
+      }
+      return page("Melde deg av?", `<form method="post"><button>Meld meg av</button></form>`);
+    }
+
+    if (env.SENDING !== "on") return page("Ikke åpent ennå", back, 503);
+
+    if (url.pathname === "/bekreft" && token) {
+      if (request.method !== "POST")
+        return page("Nesten i mål", `<p>Få nye poster på e-post, maks én om dagen.</p><form method="post"><button>Bekreft</button></form>`);
+      const { meta } = await env.DB.prepare(
+        `UPDATE subscriber SET confirmed_at = coalesce(confirmed_at, ?1) WHERE token = ?2
+         AND (confirmed_at IS NOT NULL OR (SELECT count(*) FROM subscriber WHERE confirmed_at IS NOT NULL) < ?3)`
+      ).bind(Date.now(), token, MAX_PEOPLE).run();
+      return meta.changes
+        ? page("Du er med!", `<p>Neste gang det kommer noe nytt, får du en e-post.</p>${back}`)
+        : page("Det gikk ikke", `<p>Lenken er for gammel, eller så er lista full.</p>${back}`, 410);
+    }
+
+    if (route !== "POST /") return page("Fant ikke siden", back, 404);
+
+    const form = await request.formData().catch(() => null);
+    const email = String(form?.get("email") ?? "").trim().toLowerCase();
+    if (email.length > 254 || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(email))
+      return page("Sjekk adressen", `<p>Det ser ikke ut som en e-postadresse.</p>${back}`, 400);
+
+    const check = form?.get("cf-turnstile-response");
+    if (!check) {
+      // Straight from /live: the bot check sends the form on by itself
+      return page("Et øyeblikk", `<form method="post" id="f"><input type="hidden" name="email" value="${esc(email)}">
+<div class="cf-turnstile" data-sitekey="${esc(env.TURNSTILE_SITEKEY)}" data-callback="done" data-theme="dark"></div></form>
+<noscript><p>Skru på JavaScript for å melde deg på.</p></noscript>
+<script>function done(){document.getElementById("f").submit()}</script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`);
+    }
+
+    const ip = request.headers.get("cf-connecting-ip") ?? "";
+    if (!(await env.LIMIT.limit({ key: ip })).success)
+      return page("Litt for mange forsøk", `<p>Prøv igjen om et minutt.</p>${back}`, 429);
+    const verdict = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: String(check), remoteip: ip }),
+    }).then((r) => r.json<{ success: boolean }>());
+    if (!verdict.success) return page("Det gikk ikke", `<p>Prøv en gang til.</p>${back}`, 403);
+
+    // Nothing here tells whether the address was on the list already. At most one email per address every ten minutes
+    const now = Date.now();
+    const row = await env.DB.prepare(
+      `INSERT INTO subscriber (email, token, asked_at) VALUES (?1, ?2, ?3)
+       ON CONFLICT (email) DO UPDATE SET asked_at = ?3 WHERE confirmed_at IS NULL AND asked_at < ?3 - 600000
+       RETURNING token`
+    ).bind(email, crypto.randomUUID(), now).first<{ token: string }>();
+    if (row) {
+      const link = `${env.MAILER}/bekreft?t=${row.token}`;
+      try {
+        await env.EMAIL.send({
+          from: FROM,
+          to: email,
+          subject: "Vil du ha nye poster på e-post?",
+          text: `Hei!\n\nBekreft her, så får du en e-post når det er nye poster (maks én om dagen):\n${link}\n\nVar det ikke deg? Da kan du bare se bort fra denne.\n`,
+          html: layout(`<p>Hei!</p><p>Bekreft, så får du en e-post når det er nye poster (maks én om dagen).</p>
+<p><a href="${link}" style="color:#111;font-weight:600">Bekreft</a></p><p style="color:#777">Var det ikke deg? Da kan du bare se bort fra denne.</p>`),
+        });
+      } catch (error) {
+        console.error("Confirmation failed", (error as { code?: string }).code, (error as Error).message);
+        await env.DB.prepare("UPDATE subscriber SET asked_at = 0 WHERE email = ?").bind(email).run();
+        return page("Det gikk ikke", `<p>Vi fikk ikke sendt e-posten. Prøv igjen senere.</p>${back}`, 502);
+      }
+    }
+    return page("Sjekk e-posten din", `<p>Trykk på lenken i den, så er du med. Ser du den ikke, sjekk søppelposten.</p>${back}`);
+  },
+
+  async scheduled(event: ScheduledController, env: Env) {
+    if (env.SENDING !== "on") return console.log("Sending is off");
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM subscriber WHERE confirmed_at IS NULL AND asked_at < ?").bind(now - 7 * DAY),
+      env.DB.prepare("DELETE FROM outbox WHERE sent_at < ?1 OR tries >= ?2").bind(now - 7 * DAY, MAX_TRIES),
+    ]);
+    if (event.cron !== "0 19 * * *") await queueNewPosts(env, now);
+    await sendOutbox(env);
+  },
+} satisfies ExportedHandler<Env>;
+
+async function queueNewPosts(env: Env, now: number) {
+  // The last three days: starting mid-trip doesn't send the whole trip. Without a token only published posts come back
+  const query = `*[_type == "post" && defined(slug.current) && _createdAt > $since] | order(_createdAt asc) {
+    _id, title, "slug": slug.current, "image": media[mediaType == "image" && defined(url)][0].url }`;
+  const params = new URLSearchParams({ query, $since: JSON.stringify(new Date(now - 3 * DAY).toISOString()) });
+  const response = await fetch(`${env.SANITY}/v2024-03-03/data/query/production?${params}`);
+  if (!response.ok) throw new Error(`Sanity answered ${response.status}`);
+  const { result } = await response.json<{ result: Post[] }>();
+  const { results } = await env.DB.prepare("SELECT post_id FROM announced").all<{ post_id: string }>();
+  const known = new Set(results.map((r) => r.post_id));
+  const posts = result.filter((p) => !known.has(p._id));
+  if (!posts.length) return;
+  // All or nothing, so a crash can't announce posts without queueing them
+  await env.DB.batch([
+    ...posts.map((p) => env.DB.prepare("INSERT INTO announced (post_id, at) VALUES (?, ?)").bind(p._id, now)),
+    env.DB.prepare("INSERT INTO outbox (email, posts) SELECT email, ? FROM subscriber WHERE confirmed_at IS NOT NULL").bind(JSON.stringify(posts)),
+  ]);
+}
+
+async function sendOutbox(env: Env) {
+  const { results } = await env.DB.prepare(
+    `SELECT o.id, o.email, o.posts, s.token FROM outbox o JOIN subscriber s ON s.email = o.email WHERE o.sent_at IS NULL AND o.tries < ?`
+  ).bind(MAX_TRIES).all<{ id: number; email: string; posts: string; token: string }>();
+  let sent = 0;
+  for (const row of results) {
+    // Marked before sending: a crash can lose one email, never send it twice
+    const claim = await env.DB.prepare("UPDATE outbox SET sent_at = ?, tries = tries + 1 WHERE id = ? AND sent_at IS NULL").bind(Date.now(), row.id).run();
+    if (!claim.meta.changes) continue;
+    try {
+      await env.EMAIL.send(postEmail(env, row.email, row.token, JSON.parse(row.posts)));
+      sent++;
+    } catch (error) {
+      console.error("Send failed", row.id, (error as { code?: string }).code, (error as Error).message);
+      await env.DB.prepare("UPDATE outbox SET sent_at = NULL WHERE id = ?").bind(row.id).run();
+    }
+  }
+  console.log(`Sent ${sent} of ${results.length}`);
+}
+
+function postEmail(env: Env, to: string, token: string, posts: Post[]) {
+  const unsubscribe = `${env.MAILER}/avmeld?t=${token}`;
+  const link = (p: Post) => `${env.SITE}/live#post-${encodeURIComponent(p.slug)}`;
+  // Through the site's image resizer: the originals are several MB
+  const image = (url: string) => `${env.SITE}/_next/image?url=${encodeURIComponent(url)}&w=1080&q=75`;
+  return {
+    from: FROM,
+    to,
+    subject: posts.length === 1 ? posts[0].title : `${posts.length} nye poster: ${posts[posts.length - 1].title}`,
+    text: `${posts.map((p) => `${p.title}\n${link(p)}`).join("\n\n")}\n\n--\nMeld deg av: ${unsubscribe}\n`,
+    html: layout(
+      posts.map((p) => `<p style="margin:0 0 32px"><a href="${esc(link(p))}" style="color:#111;font-size:18px;font-weight:600">${esc(p.title)}${
+        p.image ? `<br><img src="${esc(image(p.image))}" alt="" width="520" style="display:block;width:100%;height:auto;margin-top:12px;border-radius:8px">` : ""
+      }</a></p>`).join("") + `<p style="color:#777;font-size:13px"><a href="${unsubscribe}" style="color:#777">Meld deg av</a></p>`
+    ),
+    headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+  };
+}
+
+const layout = (body: string) =>
+  `<!doctype html><html lang="nb"><body style="margin:0;padding:24px;font:16px/1.6 -apple-system,system-ui,sans-serif;color:#111"><div style="max-width:520px;margin:0 auto">${body}</div></body></html>`;

@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "feed-mailer",
+  "account_id": "025c4b3b6e5a1f1eca2bd5f1897e57cd",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-16",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "epost.markusevanger.no", "custom_domain": true }],
+  // 19:00 in Norway in the winter, and an hour later another try for those that failed
+  "triggers": { "crons": ["0 18 * * *", "0 19 * * *"] },
+  "vars": {
+    "SENDING": "off", // "on" starts it. Off: no sign-ups and no emails
+    "SITE": "https://feed.markusevanger.no",
+    "MAILER": "https://epost.markusevanger.no",
+    "SANITY": "https://cqio0vkw.api.sanity.io",
+    "TURNSTILE_SITEKEY": "0x4AAAAAAHCxdnamgpLMUACz" // from the Turnstile widget. Its secret: wrangler secret put TURNSTILE_SECRET
+  },
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["hei@feed.markusevanger.no"] }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "feed-mailer", "database_id": "d0246873-ebf9-4790-97a9-bbba88ef6174" }
+  ],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "2701", "simple": { "limit": 5, "period": 60 } }],
+  "observability": { "enabled": true }
+}
