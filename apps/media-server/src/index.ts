@@ -308,6 +308,32 @@ app.post('/share', authenticate, apiLimiter, express.text({ type: () => true, li
   }
 });
 
+// The Shortcut's connection test: times a 1 MB body as it arrives, and checks the key and the site on the way
+app.post('/speed', authenticate, apiLimiter, async (req, res) => {
+  const start = performance.now();
+  const site = fetch(new URL('/live', SHARE_URL), { method: 'HEAD', signal: AbortSignal.timeout(5_000) })
+    .then((response) => response.ok, () => false);
+  let bytes = 0;
+  try {
+    for await (const chunk of req) bytes += chunk.length;
+  } catch {
+    return; // The phone hung up
+  }
+  const perSecond = bytes / Math.max((performance.now() - start) / 1000, 0.001);
+  const time = (megabytes: number) => {
+    const seconds = Math.ceil((megabytes * 1e6) / Math.max(perSecond, 1));
+    return seconds < 90 ? `${seconds} sec` : `${Math.round(seconds / 60)} min`;
+  };
+  res.json({
+    message: [
+      `Upload speed: ${((perSecond * 8) / 1e6).toFixed(1)} Mbps`,
+      `10 photos (30 MB): about ${time(30)}`,
+      `Video (100 MB): about ${time(100)}`,
+      `Site: ${(await site) ? 'OK' : 'not answering, the post may fail'}`,
+    ].join('\n'),
+  });
+});
+
 app.use(express.json());
 
 // API Key authentication middleware
