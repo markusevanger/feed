@@ -10,7 +10,7 @@
   // 19:00 in Norway in the winter, and an hour later another try for those that failed
   "triggers": { "crons": ["0 18 * * *", "0 19 * * *"] },
   "vars": {
-    "SENDING": "off", // "on" starts it. Off: no sign-ups and no emails
+    "SENDING": "on", // "on" starts it. Off: no sign-ups and no emails
     "SITE": "https://feed.markusevanger.no",
     "MAILER": "https://epost.markusevanger.no",
     "SANITY": "https://cqio0vkw.api.sanity.io",
