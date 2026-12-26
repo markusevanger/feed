@@ -16,9 +16,13 @@ export async function probe(filePath: string) {
 }
 
 // Transcoding configuration - easy to modify
-const TRANSCODE_CRF = 18; // 0-51, lower = better quality (18 = visually lossless)
-const TRANSCODE_PRESET = 'slow'; // ultrafast, superfast, veryfast, faster, fast, medium, slow, slower, veryslow
+const TRANSCODE_CRF = 20; // 0-51, lower = better quality (18 = visually lossless)
+// The uploader waits for this, and the server has two cores: 'slow' took over 20x the clip's length for 4K
+const TRANSCODE_PRESET = 'veryfast'; // ultrafast, superfast, veryfast, faster, fast, medium, slow, slower, veryslow
 const TRANSCODE_AUDIO_BITRATE = '256k';
+// Short side at most 1080, never scaled up, always even (H.264 needs it)
+const TRANSCODE_SCALE =
+  "scale='if(gt(iw,ih),-2,trunc(min(1080,iw)/2)*2)':'if(gt(iw,ih),trunc(min(1080,ih)/2)*2,-2)'";
 
 // Web-compatible codecs. Browsers only decode 8-bit 4:2:0 H.264, so 10-bit / 4:2:2 gets re-encoded.
 const WEB_COMPATIBLE_VIDEO_CODECS = ['h264', 'avc1', 'avc'];
@@ -129,6 +133,7 @@ function runFfmpeg(inputPath: string, outputPath: string, remux: boolean): Promi
     const codecArgs = remux
       ? ['-c', 'copy']
       : [
+          '-vf', TRANSCODE_SCALE,
           '-c:v', 'libx264',
           '-crf', String(TRANSCODE_CRF),
           '-preset', TRANSCODE_PRESET,

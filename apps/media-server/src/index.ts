@@ -308,17 +308,23 @@ app.post('/share', authenticate, apiLimiter, express.text({ type: () => true, li
   }
 });
 
-// The Shortcut's connection test: times a 1 MB body as it arrives, and checks the key and the site on the way
+// The Shortcut's connection test: times a 1 MB body as it arrives, for 8 seconds at most, so a slow connection
+// gets an answer too. Checks the key and the site on the way
 app.post('/speed', authenticate, apiLimiter, async (req, res) => {
   const start = performance.now();
   const site = fetch(new URL('/live', SHARE_URL), { method: 'HEAD', signal: AbortSignal.timeout(5_000) })
     .then((response) => response.ok, () => false);
   let bytes = 0;
-  try {
-    for await (const chunk of req) bytes += chunk.length;
-  } catch {
-    return; // The phone hung up
-  }
+  // Not `for await`: leaving that early closes the connection, and the answer with it
+  req.on('data', (chunk: Buffer) => (bytes += chunk.length));
+  const finished = await new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => resolve(false), 8_000);
+    req.on('close', () => {
+      clearTimeout(timer);
+      resolve(req.complete);
+    });
+  });
+  if (!finished && req.destroyed) return; // The phone hung up
   const perSecond = bytes / Math.max((performance.now() - start) / 1000, 0.001);
   const time = (megabytes: number) => {
     const seconds = Math.ceil((megabytes * 1e6) / Math.max(perSecond, 1));
@@ -326,6 +332,7 @@ app.post('/speed', authenticate, apiLimiter, async (req, res) => {
   };
   res.json({
     message: [
+      ...(finished ? [] : ['TOO SLOW. Switch between Wi-Fi and eSIM']),
       `Upload speed: ${((perSecond * 8) / 1e6).toFixed(1)} Mbps`,
       `10 photos (30 MB): about ${time(30)}`,
       `Video (100 MB): about ${time(100)}`,
@@ -951,6 +958,10 @@ async function start() {
     console.log(`Minimum free space: ${MIN_FREE_SPACE_MB}MB`);
     console.log(`FFmpeg available: ${ffmpegAvailable ? 'yes' : 'no'}`);
   });
+
+  // Node drops a request that takes over 5 minutes to arrive: a video on hotel Wi-Fi can. The proxy in front
+  // has its own limit (Traefik: respondingTimeouts.readTimeout, 60 seconds unless set)
+  server.requestTimeout = 60 * 60 * 1000;
 
   // Register shutdown handlers
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));

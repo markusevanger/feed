@@ -119,6 +119,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: `Invalid date "${rawDate}", use ISO 8601` }, { status: 400 });
   }
 
+  // The same share again: the phone lost the answer to the first one and tried once more. A file sent twice gets
+  // the same url, so a new post with the same title is never mistaken for it
+  const again = await writeClient
+    .fetch<string | null>(
+      `*[_type == "post" && title == $title && (_id in path("drafts.**")) != $publish && _updatedAt > $since
+        && count(media) == $count && count(media[url in $urls]) > 0][0]._id`,
+      { title, publish, since: new Date(Date.now() - 2 * 3600e3).toISOString(), count: media.length, urls: media.map((m) => m.url) }
+    )
+    .catch((err) => (console.error('Share: could not look for an earlier copy', err), null));
+  if (again) {
+    return NextResponse.json({ id: again, published: publish, failed, message: `"${title}" was already ${publish ? 'published' : 'saved'}, not posted twice` });
+  }
+
   const id = crypto.randomUUID();
   const doc = await writeClient
     .create({

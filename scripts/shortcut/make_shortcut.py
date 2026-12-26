@@ -61,7 +61,8 @@ u_key, u_title, u_imgs, u_conv, u_upload, u_combined, u_body, u_enc, u_share, u_
 loop, branch, menu, done = uid(), uid(), uid(), uid()
 u_newest, u_created, u_date, u_iso = uid(), uid(), uid(), uid()
 u_cities, u_city, u_cityval, u_cityenc = uid(), uid(), uid(), uid()
-u_speed, u_result, double, tested = uid(), uid(), uid(), uid()
+u_speed, u_result, double, tested, u_keyclean = uid(), uid(), uid(), uid(), uid()
+u_video, u_video720, u_exts, isvideo, anyvideo, sizes, small, uploads = (uid() for _ in range(8))
 
 # The cities, in order. From the private plan: this repo is public
 AUTO = "Automatic"
@@ -78,9 +79,12 @@ def set_text(var, value):
 actions = [
     # The MEDIA_API_KEY: asked for on import (WFWorkflowImportQuestions)
     action("gettext", UUID=u_key, WFTextActionText=""),
-    action("setvariable", WFVariableName="APIKey", WFInput=attach(out_ref(u_key, "Text"))),
+    # A line break pasted along with it makes iOS drop the whole Authorization header
+    action("text.replace", UUID=u_keyclean, WFInput=text(out_ref(u_key, "Text")),
+           WFReplaceTextFind=r"\s", WFReplaceTextReplace="", WFReplaceTextRegularExpression=True),
+    action("setvariable", WFVariableName="APIKey", WFInput=attach(out_ref(u_keyclean, "Updated Text"))),
     # Test the connection with 1 MB (1 kB doubled ten times) before anything is typed or uploaded, and show the result.
-    # No connection at all: iOS stops the shortcut itself
+    # The server answers within about 8 sec, however slow it is. No connection at all: iOS stops the shortcut itself
     *set_text("Sample", "x" * 1024),
     action("repeat.count", GroupingIdentifier=double, WFControlFlowMode=0, WFRepeatCount=10),
     *set_text("Sample", text(var_ref("Sample"), var_ref("Sample"))),
@@ -126,9 +130,23 @@ actions = [
 ]
 
 actions += [
+    # Any videos (mov, mp4, m4v: no photo extension has an m)? Ask once how big. No "original": the server takes
+    # minutes to convert 4K, and the phone gives up waiting
+    action("properties.files", UUID=u_exts, WFInput=attach({"Type": "ExtensionInput"}), WFContentItemPropertyName="File Extension"),
+    *set_text("Extensions", text(out_ref(u_exts, "File Extension"))),
+    action("conditional", GroupingIdentifier=anyvideo, WFControlFlowMode=0, WFCondition=99, WFConditionalActionString="m",
+           WFInput={"Type": "Variable", "Variable": attach(var_ref("Extensions"))}),
+    action("choosefrommenu", GroupingIdentifier=sizes, WFControlFlowMode=0, WFMenuPrompt="Video quality",
+           WFMenuItems=["1080p", "720p (smaller, for slow internet)"]),
+    action("choosefrommenu", GroupingIdentifier=sizes, WFControlFlowMode=1, WFMenuItemTitle="1080p"),
+    *set_text("Quality", "1080"),
+    action("choosefrommenu", GroupingIdentifier=sizes, WFControlFlowMode=1, WFMenuItemTitle="720p (smaller, for slow internet)"),
+    *set_text("Quality", "720"),
+    action("choosefrommenu", GroupingIdentifier=sizes, WFControlFlowMode=2, UUID=uid()),
+    action("conditional", GroupingIdentifier=anyvideo, WFControlFlowMode=2, UUID=uid()),
     action("repeat.each", GroupingIdentifier=loop, WFControlFlowMode=0, WFInput=attach({"Type": "ExtensionInput"})),
     # iPhone photos are HEIC, which the media server can't decode (no HEVC in sharp's prebuilt
-    # libvips). Convert those to JPEG keeping EXIF/GPS; JPEG/PNG and videos pass through untouched.
+    # libvips). Convert those to JPEG keeping EXIF/GPS; JPEG/PNG pass through untouched.
     # (Checking "is image" doesn't work: Get Images returns a frame for videos.)
     action("setvariable", WFVariableName="File", WFInput=attach(var_ref("Repeat Item"))),
     action("properties.files", UUID=u_imgs, WFInput=attach(var_ref("Repeat Item")),
@@ -140,15 +158,32 @@ actions += [
            WFImageFormat="JPEG", WFImageCompressionQuality=0.9, WFImagePreserveMetadata=True),
     action("setvariable", WFVariableName="File", WFInput=attach(out_ref(u_conv, "Converted Image"))),
     action("conditional", GroupingIdentifier=branch, WFControlFlowMode=2, UUID=uid()),
+    # Videos become H.264 on the phone: a fraction of the upload, and the server can store them without converting
+    action("conditional", GroupingIdentifier=isvideo, WFControlFlowMode=0, WFCondition=99,
+           WFConditionalActionString="m",
+           WFInput={"Type": "Variable", "Variable": attach(out_ref(u_imgs, "File Extension"))}),
+    action("conditional", GroupingIdentifier=small, WFControlFlowMode=0, WFCondition=99, WFConditionalActionString="720",
+           WFInput={"Type": "Variable", "Variable": attach(var_ref("Quality"))}),
+    action("encodemedia", UUID=u_video720, WFMedia=attach(var_ref("Repeat Item")), WFMediaSize="1280x720"),
+    action("setvariable", WFVariableName="File", WFInput=attach(out_ref(u_video720, "Encoded Media"))),
+    action("conditional", GroupingIdentifier=small, WFControlFlowMode=1),
+    action("encodemedia", UUID=u_video, WFMedia=attach(var_ref("Repeat Item")), WFMediaSize="1920x1080"),
+    action("setvariable", WFVariableName="File", WFInput=attach(out_ref(u_video, "Encoded Media"))),
+    action("conditional", GroupingIdentifier=small, WFControlFlowMode=2, UUID=uid()),
+    action("conditional", GroupingIdentifier=isvideo, WFControlFlowMode=2, UUID=uid()),
+    action("appendvariable", WFVariableName="Files", WFInput=attach(var_ref("File"))),
+    action("repeat.each", GroupingIdentifier=loop, WFControlFlowMode=2, UUID=uid()),
+    # Its own loop: a file the phone can't convert stops the shortcut, so that must happen before any upload
+    action("repeat.each", GroupingIdentifier=uploads, WFControlFlowMode=0, WFInput=attach(var_ref("Files"))),
     action("downloadurl", UUID=u_upload, WFURL=UPLOAD_URL, WFHTTPMethod="POST", Advanced=True, ShowHeaders=True,
            WFHTTPHeaders=auth_header, WFHTTPBodyType="Form",
            WFFormValues=dictionary([{
                "WFItemType": 5,
                "WFKey": text("file"),
-               "WFValue": {"Value": attach(var_ref("File")), "WFSerializationType": "WFTokenAttachmentParameterState"},
+               "WFValue": {"Value": attach(var_ref("Repeat Item")), "WFSerializationType": "WFTokenAttachmentParameterState"},
            }])),
     action("appendvariable", WFVariableName="Uploads", WFInput=attach(out_ref(u_upload, "Contents of URL"))),
-    action("repeat.each", GroupingIdentifier=loop, WFControlFlowMode=2, UUID=uid()),
+    action("repeat.each", GroupingIdentifier=uploads, WFControlFlowMode=2, UUID=uid()),
     # Body is a bare JSON array of upload results; title goes in the query string (no JSON escaping)
     action("text.combine", UUID=u_combined, text=attach(var_ref("Uploads")),
            WFTextSeparator="Custom", WFTextCustomSeparator=","),
