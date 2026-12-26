@@ -19,6 +19,7 @@ let log = "";
 const start = async (sending) => {
   const vars = { SENDING: sending, MAILER: URL_, SANITY: `http://localhost:${SANITY}`, TURNSTILE_SITEKEY: "1x00000000000000000000AA", TURNSTILE_SECRET: "1x0000000000000000000000000000000AA" };
   const child = spawn("npx", ["wrangler", "dev", "--local", "--test-scheduled", "--port", PORT, "--persist-to", state, ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { detached: true });
+  process.on("exit", () => { try { process.kill(-child.pid); } catch {} }); // also when a check fails
   for (const out of [child.stdout, child.stderr]) out.on("data", (d) => { log += d; });
   for (let i = 0; i < 100; i++) {
     if (await fetch(URL_).then(() => true, () => false)) return child;

@@ -121,7 +121,7 @@ export default {
       // Mail apps with their own unsubscribe button POST here too. Not on GET: mail scanners open links
       if (request.method === "POST") {
         await env.DB.prepare("DELETE FROM subscriber WHERE token = ?").bind(token).run();
-        return page("sad", "Du er meldt av", `<p>Adressen din er slettet.</p>${back}`);
+        return page("sad", "Du er meldt av", back);
       }
       return page("flat", "Melde deg av?", `<form method="post"><button>Meld meg av</button></form>`);
     }
@@ -130,14 +130,14 @@ export default {
 
     if (url.pathname === "/bekreft" && token) {
       if (request.method !== "POST")
-        return page("happy", "Nesten i mål", `<p>Få nye poster på e-post, maks én om dagen.</p><form method="post"><button>Bekreft</button></form>`);
+        return page("happy", "Få varsel om nye poster?", `<form method="post"><button>Ja</button></form>`);
       const { meta } = await env.DB.prepare(
         `UPDATE subscriber SET confirmed_at = coalesce(confirmed_at, ?1) WHERE token = ?2
          AND (confirmed_at IS NOT NULL OR (SELECT count(*) FROM subscriber WHERE confirmed_at IS NOT NULL) < ?3)`
       ).bind(Date.now(), token, MAX_PEOPLE).run();
       return meta.changes
-        ? page("grin", "Du er med!", `<p>Neste gang det kommer noe nytt, får du en e-post.</p>${back}`)
-        : page("hmm", "Det gikk ikke", `<p>Lenken er for gammel, eller så er lista full.</p>${back}`, 410);
+        ? page("grin", "Du er med!", back)
+        : page("hmm", "Det gikk ikke", `<p>Lenken er for gammel, eller lista er full.</p>${back}`, 410);
     }
 
     if (route !== "POST /") return page("hmm", "Fant ikke siden", back, 404);
@@ -145,7 +145,7 @@ export default {
     const form = await request.formData().catch(() => null);
     const email = String(form?.get("email") ?? "").trim().toLowerCase();
     if (email.length > 254 || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(email))
-      return page("hmm", "Sjekk adressen", `<p>Det ser ikke ut som en e-postadresse.</p>${back}`, 400);
+      return page("hmm", "Sjekk adressen", back, 400);
 
     const check = form?.get("cf-turnstile-response");
     if (!check) {
@@ -159,12 +159,12 @@ export default {
 
     const ip = request.headers.get("cf-connecting-ip") ?? "";
     if (!(await env.LIMIT.limit({ key: ip })).success)
-      return page("wow", "Litt for mange forsøk", `<p>Prøv igjen om et minutt.</p>${back}`, 429);
+      return page("wow", "Prøv igjen om et minutt", back, 429);
     const verdict = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST",
       body: new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: String(check), remoteip: ip }),
     }).then((r) => r.json<{ success: boolean }>());
-    if (!verdict.success) return page("hmm", "Det gikk ikke", `<p>Prøv en gang til.</p>${back}`, 403);
+    if (!verdict.success) return page("hmm", "Prøv en gang til", back, 403);
 
     // Nothing here tells whether the address was on the list already. At most one email per address every ten minutes
     const now = Date.now();
@@ -179,18 +179,17 @@ export default {
         await env.EMAIL.send({
           from: FROM,
           to: email,
-          subject: "Vil du ha nye poster på e-post?",
-          text: `Hei!\n\nBekreft her, så får du en e-post når det er nye poster (maks én om dagen):\n${link}\n\nVar det ikke deg? Da kan du bare se bort fra denne.\n`,
-          html: layout(`<pre aria-hidden="true" style="margin:0 0 24px;font:14px/1.2 Menlo,Consolas,monospace">${face("happy")}</pre><p>Hei!</p><p>Bekreft, så får du en e-post når det er nye poster (maks én om dagen).</p>
-<p><a href="${link}" style="color:#111;font-weight:600">Bekreft</a></p><p style="color:#777">Var det ikke deg? Da kan du bare se bort fra denne.</p>`),
+          subject: "Få varsel om nye poster?",
+          text: `Ja, gi meg varsel: ${link}\n`,
+          html: layout(`<pre aria-hidden="true" style="margin:0 0 24px;font:14px/1.2 Menlo,Consolas,monospace">${face("happy")}</pre><a href="${link}" style="color:#111;font-weight:600">Ja, gi meg varsel</a>`),
         });
       } catch (error) {
         console.error("Confirmation failed", (error as { code?: string }).code, (error as Error).message);
         await env.DB.prepare("UPDATE subscriber SET asked_at = 0 WHERE email = ?").bind(email).run();
-        return page("hmm", "Det gikk ikke", `<p>Vi fikk ikke sendt e-posten. Prøv igjen senere.</p>${back}`, 502);
+        return page("hmm", "Prøv igjen senere", back, 502);
       }
     }
-    return page("wink", "Sjekk e-posten din", `<p>Trykk på lenken i den, så er du med. Ser du den ikke, sjekk søppelposten.</p>${back}`);
+    return page("wink", "Sjekk e-posten din", `<p>Eller søppelposten.</p>${back}`);
   },
 
   async scheduled(event: ScheduledController, env: Env) {
