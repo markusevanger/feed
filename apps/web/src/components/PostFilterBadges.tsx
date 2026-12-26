@@ -94,7 +94,7 @@ export default function PostFilterBadges({ posts, position, globeLocations }: Po
   // Footer position: render the "Go to top" button when at bottom
   if (position === "footer") {
     return (
-      <div className={`lg:hidden transition-opacity duration-300 ${isAtBottom ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+      <div className={`xl:hidden transition-opacity duration-300 ${isAtBottom ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
         <div className="flex gap-2 bg-background/80 backdrop-blur-sm border border-border rounded-full px-3 py-2 shadow-lg">
           <Badge
             variant="default"
@@ -117,7 +117,7 @@ export default function PostFilterBadges({ posts, position, globeLocations }: Po
       {(() => {
         const show = isVisible && !heroVisible;
         return (
-          <div className={`fixed left-4 top-1/2 z-50 hidden lg:flex flex-col items-start gap-2 -translate-y-1/2 ${show ? "" : "pointer-events-none"}`}>
+          <div className={`fixed left-4 top-1/2 z-50 hidden xl:flex flex-col items-start gap-2 -translate-y-1/2 ${show ? "" : "pointer-events-none"}`}>
             {globeLocations && globeLocations.length > 0 && (
               <div
                 className="relative w-40 mb-1 aspect-square"
@@ -177,12 +177,12 @@ export default function PostFilterBadges({ posts, position, globeLocations }: Po
 
       {/* Mobile: backdrop when menu open */}
       <div
-        className={`fixed inset-0 z-40 lg:hidden bg-black/40 backdrop-blur-sm transition-opacity duration-300 ${mobileMenuOpen && isVisible && !isAtBottom ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+        className={`fixed inset-0 z-40 xl:hidden bg-black/40 backdrop-blur-sm transition-opacity duration-300 ${mobileMenuOpen && isVisible && !isAtBottom ? "opacity-100" : "opacity-0 pointer-events-none"}`}
         onClick={() => setMobileMenuOpen(false)}
       />
 
       {/* Mobile: floating bottom bar with current post + menu */}
-      <div className={`fixed right-4 bottom-4 z-50 lg:hidden transition-all duration-300 ${isVisible && !isAtBottom ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+      <div className={`fixed right-4 bottom-4 z-50 xl:hidden transition-all duration-300 ${isVisible && !isAtBottom ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
         <div className="flex gap-2 bg-background/80 backdrop-blur-sm border border-border rounded-full px-3 py-2 shadow-lg">
           <Badge
             variant="default"
@@ -201,7 +201,7 @@ export default function PostFilterBadges({ posts, position, globeLocations }: Po
       </div>
 
       {/* Mobile: expanded menu */}
-      <div className={`fixed right-4 z-40 lg:hidden transition-all duration-300 ${isVisible && mobileMenuOpen && !isAtBottom ? "bottom-20 opacity-100" : "bottom-16 opacity-0 pointer-events-none"}`}>
+      <div className={`fixed right-4 z-40 xl:hidden transition-all duration-300 ${isVisible && mobileMenuOpen && !isAtBottom ? "bottom-20 opacity-100" : "bottom-16 opacity-0 pointer-events-none"}`}>
         <div className="flex items-end gap-3 bg-background/80 backdrop-blur-sm border border-border rounded-2xl px-3 py-3 shadow-lg">
           {globeLocations && globeLocations.length > 0 && (
             <div className="w-24 aspect-square shrink-0">

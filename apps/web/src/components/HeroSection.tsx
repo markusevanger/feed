@@ -16,7 +16,7 @@ interface HeroSectionProps {
 export default function HeroSection({ heroContent, posts }: HeroSectionProps) {
   return (
     <section className="container mx-auto px-4 sm:px-6 py-16 lg:py-28">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-24 lg:px-40">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-24 xl:px-40">
         {/* Left: Portable Text content */}
         <div className="prose prose-invert max-w-none font-array">
           {heroContent && heroContent.length > 0 ? (

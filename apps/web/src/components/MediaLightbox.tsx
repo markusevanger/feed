@@ -155,7 +155,7 @@ export function MediaLightbox(props: MediaLightboxProps) {
           </DialogPrimitive.Title>
 
           <div
-            className="relative max-h-[90vh] max-w-[90vw] cursor-default transition-all duration-150 ease-out"
+            className="relative max-h-[90dvh] max-w-[90vw] cursor-default transition-all duration-150 ease-out"
             style={{
               transform: isAnimating && !open
                 ? `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`
@@ -179,7 +179,7 @@ export function MediaLightbox(props: MediaLightboxProps) {
                 height={props.height}
                 placeholder={props.lqip ? "blur" : "empty"}
                 blurDataURL={props.lqip || undefined}
-                className="max-h-[90vh] max-w-[90vw] w-auto h-auto object-contain rounded-lg"
+                className="max-h-[90dvh] max-w-[90vw] w-auto h-auto object-contain rounded-lg"
                 priority
               />
             ) : (
@@ -208,14 +208,14 @@ function LightboxVideo({ videoRef, src, mimeType, onLoadedMetadata }: LightboxVi
   const controls = useVideoControls(videoRef)
 
   return (
-    <div className="group relative max-h-[90vh] max-w-[90vw]">
+    <div className="group relative max-h-[90dvh] max-w-[90vw]">
       <video
         ref={videoRef}
         src={src}
         autoPlay
         loop
         onLoadedMetadata={onLoadedMetadata}
-        className="max-h-[90vh] max-w-[90vw] w-auto h-auto object-contain rounded-lg"
+        className="max-h-[90dvh] max-w-[90vw] w-auto h-auto object-contain rounded-lg"
         playsInline
       >
         {mimeType && <source src={src} type={mimeType} />}

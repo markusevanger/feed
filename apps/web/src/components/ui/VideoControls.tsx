@@ -45,37 +45,11 @@ export function VideoControls({
     return `${minutes}:${seconds.toString().padStart(2, "0")}`;
   };
 
-  const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
+  const seekTo = (clientX: number) => {
     if (!progressRef.current || !duration) return;
     const rect = progressRef.current.getBoundingClientRect();
-    const percent = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    onSeek(percent * duration);
+    onSeek(Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * duration);
   };
-
-  const handleProgressDrag = React.useCallback(
-    (e: MouseEvent) => {
-      if (!progressRef.current || !duration || !isDragging) return;
-      const rect = progressRef.current.getBoundingClientRect();
-      const percent = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      onSeek(percent * duration);
-    },
-    [duration, isDragging, onSeek]
-  );
-
-  const handleDragEnd = React.useCallback(() => {
-    setIsDragging(false);
-  }, []);
-
-  React.useEffect(() => {
-    if (isDragging) {
-      window.addEventListener("mousemove", handleProgressDrag);
-      window.addEventListener("mouseup", handleDragEnd);
-      return () => {
-        window.removeEventListener("mousemove", handleProgressDrag);
-        window.removeEventListener("mouseup", handleDragEnd);
-      };
-    }
-  }, [isDragging, handleProgressDrag, handleDragEnd]);
 
   return (
     <div
@@ -85,35 +59,44 @@ export function VideoControls({
         "px-3 pb-3 pt-8",
         "opacity-0 transition-opacity duration-200",
         "group-hover:opacity-100 group-focus-within:opacity-100",
+        "pointer-coarse:opacity-100", // touch has no hover
         className
       )}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Progress bar */}
+      {/* Progress bar: the padding makes the thin track easy to hit with a finger */}
       <div
-        ref={progressRef}
-        className="relative h-1 mb-2 cursor-pointer group/progress"
-        onClick={handleProgressClick}
-        onMouseDown={() => setIsDragging(true)}
+        className="-mt-4 cursor-pointer touch-none py-4 group/progress"
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setIsDragging(true);
+          seekTo(e.clientX);
+        }}
+        onPointerMove={(e) => { if (isDragging) seekTo(e.clientX); }}
+        onLostPointerCapture={() => setIsDragging(false)}
       >
-        {/* Track background */}
-        <div className="absolute inset-0 rounded-full bg-white/30" />
-        {/* Progress fill */}
-        <div
-          className="absolute inset-y-0 left-0 rounded-full bg-white"
-          style={{ width: `${progress}%` }}
-        />
-        {/* Hover/drag thumb */}
-        <div
-          className={cn(
-            "absolute top-1/2 -translate-y-1/2 -translate-x-1/2",
-            "size-3 rounded-full bg-white shadow-md",
-            "opacity-0 scale-75 transition-all",
-            "group-hover/progress:opacity-100 group-hover/progress:scale-100",
-            isDragging && "opacity-100 scale-100"
-          )}
-          style={{ left: `${progress}%` }}
-        />
+        <div ref={progressRef} className="relative h-1">
+          {/* Track background */}
+          <div className="absolute inset-0 rounded-full bg-white/30" />
+          {/* Progress fill */}
+          <div
+            className="absolute inset-y-0 left-0 rounded-full bg-white"
+            style={{ width: `${progress}%` }}
+          />
+          {/* Hover/drag thumb */}
+          <div
+            className={cn(
+              "absolute top-1/2 -translate-y-1/2 -translate-x-1/2",
+              "size-3 rounded-full bg-white shadow-md",
+              "opacity-0 scale-75 transition-all",
+              "group-hover/progress:opacity-100 group-hover/progress:scale-100",
+              "pointer-coarse:opacity-100 pointer-coarse:scale-100",
+              isDragging && "opacity-100 scale-100"
+            )}
+            style={{ left: `${progress}%` }}
+          />
+        </div>
       </div>
 
       {/* Controls row */}

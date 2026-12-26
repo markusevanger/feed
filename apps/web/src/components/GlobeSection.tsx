@@ -314,7 +314,7 @@ export default function GlobeSection({
         <canvas
           ref={canvasRef}
           className="w-full h-full cursor-grab active:cursor-grabbing"
-          style={{ contain: "layout paint size", touchAction: "none" }}
+          style={{ contain: "layout paint size", touchAction: "pan-y" }}
         />
         {heroLocations.map((loc, i) => (
           <div

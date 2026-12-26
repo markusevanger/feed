@@ -193,7 +193,7 @@ export default async function Page() {
         <PostFilterBadges posts={posts.map((p) => ({ _id: p._id, title: p.title, slug: p.slug?.current ?? null }))} position="fixed" globeLocations={globeLocations} />
 
         <FeedContainer>
-          <div className="flex flex-col gap-32 lg:gap-64 lg:px-40">
+          <div className="flex flex-col gap-32 lg:gap-64 xl:px-40">
             {posts && posts.length > 0 ? (
               posts.map((post) => <FeedPost key={post._id} post={post} />)
             ) : (

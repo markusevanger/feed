@@ -190,7 +190,7 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
     const { places } = email.posts[email.posts.length - 1];
     const days = email.posts.map((p) => ({ _id: p.slug, title: p.title, slug: p.slug }));
     return (
-      <div className="pt-24 pb-24 lg:px-40 lg:pt-32">
+      <div className="pt-24 pb-24 xl:px-40 lg:pt-32">
         <div className="mb-6 flex items-center justify-between font-mono text-xs text-muted-foreground">
           <a href="#" className={BUTTON}>
             <ArrowLeft className="size-4" aria-hidden /> innboks
@@ -269,7 +269,7 @@ export default function LiveFeed({ items, intro, renderedAt, demoAt }: {
     </form>
   );
   return (
-    <div className="pt-32 pb-24 lg:px-40 lg:pt-52">
+    <div className="pt-32 pb-24 xl:px-40 lg:pt-52">
       {intro[phase]}
       <div className="mb-4 flex items-center justify-between text-muted-foreground">
         <h2 className="font-array text-xl text-foreground">
