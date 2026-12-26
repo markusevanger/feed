@@ -22,14 +22,81 @@ const DAY = 86400e3;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function page(title: string, body: string, status = 200) {
+// In the FIGlet font Ogre, like the :/ in the empty inbox on /live
+const FACES = {
+  // :)
+  happy: String.raw`
+   __
+ _ \ \
+(_) | |
+ _  | |
+(_) | |
+   /_/
+`,
+  // ;)
+  wink: String.raw`
+   __
+ _ \ \
+(_) | |
+ _  | |
+( ) | |
+|/ /_/
+`,
+  // :D
+  grin: String.raw`
+       ___
+ _    /   \
+(_)  / /\ /
+ _  / /_//
+(_)/___,'
+`,
+  // :O
+  wow: String.raw`
+      ___
+ _   /___\
+(_) //  //
+ _ / \_//
+(_)\___/
+`,
+  // :|
+  flat: String.raw`
+    _
+ _ | |
+(_)| |
+ _ | |
+(_)| |
+   |_|
+`,
+  // :(
+  sad: String.raw`
+     __
+ _  / /
+(_)| |
+ _ | |
+(_)| |
+    \_\
+`,
+  // :/
+  hmm: String.raw`
+       __
+ _    / /
+(_)  / /
+ _  / /
+(_)/_/
+`,
+};
+const face = (name: keyof typeof FACES) => esc(FACES[name].slice(1, -1));
+
+function page(name: keyof typeof FACES, title: string, body: string, status = 200) {
   return new Response(
     `<!doctype html><html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex">
 <title>${esc(title)}</title><style>
-body{background:#0a0a0a;color:#fafafa;font:16px/1.6 system-ui,sans-serif;max-width:32rem;margin:20vh auto;padding:0 1.5rem}
-h1{font-size:1.5rem;font-weight:600}a{color:inherit;text-underline-offset:4px}p{color:#a1a1a1}
-button{font:inherit;color:#0a0a0a;background:#fafafa;border:0;border-radius:.5rem;padding:.6rem 1.2rem;cursor:pointer}
-</style><h1>${esc(title)}</h1>${body}</html>`,
+body{background:#0a0a0a;color:#fafafa;font:14px/1.6 ui-monospace,Menlo,monospace;max-width:24rem;margin:22vh auto 4rem;padding:0 1.5rem;text-align:center}
+pre{display:inline-block;margin:0 0 1.5rem;font:inherit;line-height:1.2;text-align:left}
+h1{margin:0;font-size:1rem;font-weight:600}a{color:inherit;text-underline-offset:4px}p{margin:.75rem 0 0;color:#a1a1a1}
+button{margin-top:1.5rem;font:inherit;color:inherit;background:none;border:1px solid #525252;padding:.7rem 1.5rem;cursor:pointer}button:hover,button:focus-visible{border-color:#fafafa}
+.cf-turnstile{margin-top:1.5rem}
+</style><pre aria-hidden="true">${face(name)}</pre><h1>${esc(title)}</h1>${body}</html>`,
     {
       status,
       headers: {
@@ -54,36 +121,36 @@ export default {
       // Mail apps with their own unsubscribe button POST here too. Not on GET: mail scanners open links
       if (request.method === "POST") {
         await env.DB.prepare("DELETE FROM subscriber WHERE token = ?").bind(token).run();
-        return page("Du er meldt av", `<p>Adressen din er slettet.</p>${back}`);
+        return page("sad", "Du er meldt av", `<p>Adressen din er slettet.</p>${back}`);
       }
-      return page("Melde deg av?", `<form method="post"><button>Meld meg av</button></form>`);
+      return page("flat", "Melde deg av?", `<form method="post"><button>Meld meg av</button></form>`);
     }
 
-    if (env.SENDING !== "on") return page("Ikke åpent ennå", back, 503);
+    if (env.SENDING !== "on") return page("hmm", "Ikke åpent ennå", back, 503);
 
     if (url.pathname === "/bekreft" && token) {
       if (request.method !== "POST")
-        return page("Nesten i mål", `<p>Få nye poster på e-post, maks én om dagen.</p><form method="post"><button>Bekreft</button></form>`);
+        return page("happy", "Nesten i mål", `<p>Få nye poster på e-post, maks én om dagen.</p><form method="post"><button>Bekreft</button></form>`);
       const { meta } = await env.DB.prepare(
         `UPDATE subscriber SET confirmed_at = coalesce(confirmed_at, ?1) WHERE token = ?2
          AND (confirmed_at IS NOT NULL OR (SELECT count(*) FROM subscriber WHERE confirmed_at IS NOT NULL) < ?3)`
       ).bind(Date.now(), token, MAX_PEOPLE).run();
       return meta.changes
-        ? page("Du er med!", `<p>Neste gang det kommer noe nytt, får du en e-post.</p>${back}`)
-        : page("Det gikk ikke", `<p>Lenken er for gammel, eller så er lista full.</p>${back}`, 410);
+        ? page("grin", "Du er med!", `<p>Neste gang det kommer noe nytt, får du en e-post.</p>${back}`)
+        : page("hmm", "Det gikk ikke", `<p>Lenken er for gammel, eller så er lista full.</p>${back}`, 410);
     }
 
-    if (route !== "POST /") return page("Fant ikke siden", back, 404);
+    if (route !== "POST /") return page("hmm", "Fant ikke siden", back, 404);
 
     const form = await request.formData().catch(() => null);
     const email = String(form?.get("email") ?? "").trim().toLowerCase();
     if (email.length > 254 || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(email))
-      return page("Sjekk adressen", `<p>Det ser ikke ut som en e-postadresse.</p>${back}`, 400);
+      return page("hmm", "Sjekk adressen", `<p>Det ser ikke ut som en e-postadresse.</p>${back}`, 400);
 
     const check = form?.get("cf-turnstile-response");
     if (!check) {
       // Straight from /live: the bot check sends the form on by itself
-      return page("Et øyeblikk", `<form method="post" id="f"><input type="hidden" name="email" value="${esc(email)}">
+      return page("flat", "Et øyeblikk", `<form method="post" id="f"><input type="hidden" name="email" value="${esc(email)}">
 <div class="cf-turnstile" data-sitekey="${esc(env.TURNSTILE_SITEKEY)}" data-callback="done" data-theme="dark"></div></form>
 <noscript><p>Skru på JavaScript for å melde deg på.</p></noscript>
 <script>function done(){document.getElementById("f").submit()}</script>
@@ -92,12 +159,12 @@ export default {
 
     const ip = request.headers.get("cf-connecting-ip") ?? "";
     if (!(await env.LIMIT.limit({ key: ip })).success)
-      return page("Litt for mange forsøk", `<p>Prøv igjen om et minutt.</p>${back}`, 429);
+      return page("wow", "Litt for mange forsøk", `<p>Prøv igjen om et minutt.</p>${back}`, 429);
     const verdict = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST",
       body: new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: String(check), remoteip: ip }),
     }).then((r) => r.json<{ success: boolean }>());
-    if (!verdict.success) return page("Det gikk ikke", `<p>Prøv en gang til.</p>${back}`, 403);
+    if (!verdict.success) return page("hmm", "Det gikk ikke", `<p>Prøv en gang til.</p>${back}`, 403);
 
     // Nothing here tells whether the address was on the list already. At most one email per address every ten minutes
     const now = Date.now();
@@ -114,16 +181,16 @@ export default {
           to: email,
           subject: "Vil du ha nye poster på e-post?",
           text: `Hei!\n\nBekreft her, så får du en e-post når det er nye poster (maks én om dagen):\n${link}\n\nVar det ikke deg? Da kan du bare se bort fra denne.\n`,
-          html: layout(`<p>Hei!</p><p>Bekreft, så får du en e-post når det er nye poster (maks én om dagen).</p>
+          html: layout(`<pre aria-hidden="true" style="margin:0 0 24px;font:14px/1.2 Menlo,Consolas,monospace">${face("happy")}</pre><p>Hei!</p><p>Bekreft, så får du en e-post når det er nye poster (maks én om dagen).</p>
 <p><a href="${link}" style="color:#111;font-weight:600">Bekreft</a></p><p style="color:#777">Var det ikke deg? Da kan du bare se bort fra denne.</p>`),
         });
       } catch (error) {
         console.error("Confirmation failed", (error as { code?: string }).code, (error as Error).message);
         await env.DB.prepare("UPDATE subscriber SET asked_at = 0 WHERE email = ?").bind(email).run();
-        return page("Det gikk ikke", `<p>Vi fikk ikke sendt e-posten. Prøv igjen senere.</p>${back}`, 502);
+        return page("hmm", "Det gikk ikke", `<p>Vi fikk ikke sendt e-posten. Prøv igjen senere.</p>${back}`, 502);
       }
     }
-    return page("Sjekk e-posten din", `<p>Trykk på lenken i den, så er du med. Ser du den ikke, sjekk søppelposten.</p>${back}`);
+    return page("wink", "Sjekk e-posten din", `<p>Trykk på lenken i den, så er du med. Ser du den ikke, sjekk søppelposten.</p>${back}`);
   },
 
   async scheduled(event: ScheduledController, env: Env) {
