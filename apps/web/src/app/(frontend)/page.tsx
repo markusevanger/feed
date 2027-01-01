@@ -1,4 +1,4 @@
-import FeedPost, { POST_PROJECTION, type PostWithMedia } from "@/components/FeedPost";
+import FeedPost, { POST_DATE, POST_PROJECTION, type PostWithMedia } from "@/components/FeedPost";
 import { FeedContainer } from "@/components/FeedContainer";
 import HeroSection from "@/components/HeroSection";
 
@@ -135,7 +135,7 @@ const FRONTPAGE_QUERY = `*[_type == "frontpage" && _id == "frontpage"][0]{
   heroContent
 }`;
 
-const POST_QUERY = `*[_type == "post"] | order(_createdAt desc) ${POST_PROJECTION}`;
+const POST_QUERY = `*[_type == "post"] | order(${POST_DATE} desc) ${POST_PROJECTION}`;
 
 function extractGlobeLocations(posts: PostWithMedia[]) {
   const locations: { lat: number; lon: number; label: string; postSlug: string; postTitle: string; count: number }[] = [];

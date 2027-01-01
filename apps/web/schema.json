@@ -484,6 +484,13 @@
         },
         "optional": false
       },
+      "date": {
+        "type": "objectAttribute",
+        "value": {
+          "type": "string"
+        },
+        "optional": true
+      },
       "city": {
         "type": "objectAttribute",
         "value": {

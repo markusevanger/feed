@@ -24,6 +24,12 @@ export const postType = defineType({
       },
     }),
     defineField({
+      name: 'date',
+      title: 'Date',
+      description: 'The day and time this post is from: decides the day on /live and the order of the feed. Empty: when it was created',
+      type: 'datetime',
+    }),
+    defineField({
       name: 'city',
       title: 'City (live)',
       description: 'Where this post is from, shown on /live, e.g. "Chengdu". Empty: the city we were in on the date',

@@ -1,5 +1,5 @@
 import { FeedContainer } from "@/components/FeedContainer";
-import FeedPost, { POST_PROJECTION, type PostWithMedia } from "@/components/FeedPost";
+import FeedPost, { POST_DATE, POST_PROJECTION, type PostWithMedia } from "@/components/FeedPost";
 import Header from "@/components/Header";
 import LiveFeed from "@/components/LiveFeed";
 import { LIVE_END, LIVE_START } from "@/lib/live";
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 // Revalidated with / by the Sanity webhook; hourly too, so the served intro and status follow the calendar
 export const revalidate = 3600;
 
-const LIVE_QUERY = `*[_type == "post" && _createdAt >= $start && _createdAt < $end] | order(_createdAt desc) ${POST_PROJECTION}`;
+const LIVE_QUERY = `*[_type == "post" && ${POST_DATE} >= $start && ${POST_DATE} < $end] | order(${POST_DATE} desc) ${POST_PROJECTION}`;
 
 const DEMO_AT = Date.parse("2026-12-30T20:00:00Z"); // before the first post: only the welcome email. ?at=2027-01-28T14:30:00Z: all
 
@@ -37,7 +37,7 @@ const DEMO_AT = Date.parse("2026-12-30T20:00:00Z"); // before the first post: on
  */
 async function demoPosts(trip: Trip): Promise<PostWithMedia[]> {
   const recent = await client.fetch<PostWithMedia[]>(
-    `*[_type == "post" && count(media) > 0] | order(_createdAt desc)[0...${trip.stops.length}] ${POST_PROJECTION}`
+    `*[_type == "post" && count(media) > 0] | order(${POST_DATE} desc)[0...${trip.stops.length}] ${POST_PROJECTION}`
   );
   if (!recent.length) return [];
   const days = trip.stops.flatMap((stop) => {
