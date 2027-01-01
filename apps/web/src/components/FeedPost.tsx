@@ -11,10 +11,14 @@ export interface PostWithMedia extends Omit<Post, "media" | "people"> {
   people: Pick<Person, "_id" | "name" | "instagram" | "website">[] | null;
 }
 
+/** When a post is from: `date` if set, else when it was created. `_createdAt` can't be changed on an existing post. */
+export const POST_DATE = "coalesce(date, _createdAt)";
+
+/** `_createdAt` comes back as POST_DATE, so everything that shows or sorts by it follows `date`. */
 export const POST_PROJECTION = `{
   _id,
   _type,
-  _createdAt,
+  "_createdAt": ${POST_DATE},
   _updatedAt,
   _rev,
   title,

@@ -13,7 +13,7 @@ import { getTrip } from '@/lib/trip';
 //       (easier to build in Shortcuts, and no JSON escaping of the title).
 // city: where it's from, shown on /live, free text. Empty: the city we were in on the date.
 // Creates a draft unless publish is true, so it can be reviewed in the Studio first.
-// date (ISO 8601) becomes the post's _createdAt, which orders the feed. Without it the newest
+// date (ISO 8601) becomes the post's date (editable in the Studio) and _createdAt, which order the feed. Without it the newest
 // EXIF date in the post is used, so a trip lands where it happened instead of at upload time.
 // A date without a time (the Shortcut) is that day: the newest photo from it, else the end of it, so
 // a post from a travel day lands in the city we arrived in.
@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
       _id: publish ? id : `drafts.${id}`,
       _type: 'post',
       // Sanity keeps a supplied _createdAt on create (not on replace)
-      ...(date && { _createdAt: date.toISOString() }),
+      ...(date && { _createdAt: date.toISOString(), date: date.toISOString() }),
       title,
       ...(city && { city }),
       slug: { _type: 'slug', current: `${slugify(title) || 'post'}-${id.slice(0, 6)}` },

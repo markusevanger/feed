@@ -100,6 +100,7 @@ docker-compose.yml      # Local development
 **Post** document contains:
 - `title` (string, required)
 - `slug` (slug, required)
+- `date` (datetime, optional): when the post is from, falls back to `_createdAt`
 - `people` (array of references to `person`)
 - `media` (array of `selfHostedMedia`, mixed images and videos)
 
@@ -135,7 +136,7 @@ Video-specific fields:
 - Shared types: `@feed/shared` for cross-package types
 - Tailwind uses OKLch color model with CSS variables
 - Feed layout: organic, server-computed positions as CSS vars, seeded by post id (`organicLayout` in `grid-layout.ts`, CSS in `globals.css` `.feed-media`); mobile is one wandering column
-- Post order: `_createdAt desc`; set it per post on create (share API `?date=`), Sanity ignores it on replace
+- Post order: `coalesce(date, _createdAt) desc` (`POST_DATE` in `FeedPost.tsx`); the share API sets both from `?date=`. Change `date` to move an existing post, `_createdAt` is fixed
 - `lqip` placeholder is shown pixelated and depixelates into the media on load (`useDepixelate`)
 - Types generated via `sanity typegen` in `apps/web/sanity.types.ts`
 
